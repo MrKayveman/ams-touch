@@ -5,7 +5,8 @@ AMS_DATA_DIR=./data
 PELORUS_URL=https://YOUR_BAMBU_STUDIO_HOST:3001/api/pelorus
 PELORUS_USERNAME=your-bambu-webui-user
 PELORUS_PASSWORD=replace-with-your-private-password
-PELORUS_TLS_VERIFY=true
+# Local self-signed HTTPS certificates: enable verification when a trusted CA is available.
+PELORUS_TLS_VERIFY=false
 # PELORUS_CA_FILE=/certs/pelorus-ca.pem
 AMS_WEB_USER=admin
 AMS_WEB_PASSWORD=REPLACE_WITH_UNIQUE_12_PLUS_CHAR_PASSWORD
