@@ -10,10 +10,6 @@
 ### Filament Profile Selection
 ![Filament Profile Selection](screenshots/filament-selection.png)
 
-### Running on a Touchscreen
-![Touchscreen](screenshots/touchscreen.jpg)
-
-
 # AMS-Touch
 
 A lightweight, touch-first control panel for changing filament profiles and colors on a Bambu Lab P1S with one original four-slot AMS. Reuse an old tablet, or use a richer dashboard on a modern computer.
