@@ -54,7 +54,7 @@ Install [LinuxServer Bambu Studio](https://docs.linuxserver.io/images/docker-bam
 
 Use the normal HTTPS port (3001 by default) and keep the container running. Once the container is running, open the Bambu Studio WebUI, install the Bambu Network plug-in when prompted, and sign in to your Bambu Lab account. Connect your printer to Bambu Studio and verify that it is accessible before proceeding. These steps are required for AMS-Touch to work with this configuration.
 
-Open Device, show the AMS, and close all dialogs. Keep the GUI dedicated to AMS-Touch while operations are running. **Do not expose Pelorus publicly: it can control the graphical session and run commands.**
+**Required: Bambu Studio must be open on the Device tab, with the printer connected, the AMS visible, and all dialogs closed before using AMS-Touch.** Leaving another tab or a dialog (including the About Bambu Studio window) open can cause catalog discovery, AMS reads, or filament assignments to fail. Keep Bambu Studio on Device and dedicate its GUI to AMS-Touch throughout each operation. **Do not expose Pelorus publicly: it can control the graphical session and run commands.**
 
 ### 2. Configure AMS-Touch
 
@@ -86,6 +86,8 @@ Open `http://YOUR-LAN-IP:8080/` using the configured WebUI credentials (or acces
 
 ### 4. Use the panel
 
+**Before starting the initial setup or clicking Refresh filament catalog or Read AMS, verify that Bambu Studio is on its Device tab with the AMS visible and no dialogs open.** Do not leave the About window, settings dialogs, or other screens open. Keep the printer idle and do not interact with Bambu Studio during the operation.
+
 1. With the printer idle and Bambu Studio reserved on Device, the first-run setup screen requires **Refresh filament catalog**. Confirm the printer is idle and Bambu Studio is reserved, then start the scan. Read/assign operations remain blocked during setup. A successful refresh automatically reads all four AMS slots under the same GUI lock and idle confirmation. If catalog discovery fails, correct the upstream UI and retry. If only the AMS read fails, the saved catalog is retained and Read AMS can be used to retry. Existing valid catalogs skip setup.
 2. Verify all four displayed slots. On later visits or after a restart, click **Read AMS** and confirm if a fresh slot snapshot is needed. Manual WebUI catalog refresh also reads the four slots automatically.
 3. Physically load the intended, printer/AMS-compatible filament. Tap a slot, choose manufacturer and profile, and review the suggested color or choose one yourself.
@@ -108,7 +110,7 @@ Open `http://YOUR-LAN-IP:8080/` using the configured WebUI credentials (or acces
 docker compose --env-file env.local logs --tail 100 ams-touch
 ```
 
-For an unknown layout or detection failure, return Bambu Studio to Device, close all dialogs, check that one AMS plus external spool is visible and read again while idle. For a stale browser page, refresh or clear site data. To diagnose performance set `AMS_TIMING=true` and recreate the service. Use `AMS_ALT_HEX=false`, `AMS_ALT_SELECT=false`, `AMS_FAST_COLOR=false`, or `AMS_DIRECT_SCROLL=false` for compatibility if shortcuts or native scrolling fail. Disable experimental features before starting a new operation, not during a transaction.
+**If initial setup, catalog discovery, or AMS reading fails, check Bambu Studio's screen first.** Close any open dialogs (including About Bambu Studio), return to Device, and verify that one AMS plus external spool is visible and the printer is idle before retrying a read-only operation. If an assignment failed or its outcome is uncertain, inspect the current settings and read back the AMS before considering another write; do not blindly retry. For a stale browser page, refresh or clear site data. To diagnose performance set `AMS_TIMING=true` and recreate the service. Use `AMS_ALT_HEX=false`, `AMS_ALT_SELECT=false`, `AMS_FAST_COLOR=false`, or `AMS_DIRECT_SCROLL=false` for compatibility if shortcuts or native scrolling fail. Disable experimental features before starting a new operation, not during a transaction.
 
 ## Roadmap
 
