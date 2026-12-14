@@ -1,0 +1,13 @@
+.git
+.env
+.env.*
+*.env
+env.local
+*.local
+data
+*.pem
+*.key
+__pycache__
+*.pyc
+tests
+.venv

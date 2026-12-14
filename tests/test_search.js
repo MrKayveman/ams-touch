@@ -1,0 +1,10 @@
+const fs=require('fs'),vm=require('vm'),assert=require('assert');
+const src=fs.readFileSync('ams_touch/static/app.js','utf8');
+const fn=src.slice(src.indexOf('function matchingProfiles('),src.indexOf('function chosen('));
+const catalog=[{manufacturer:'INLAND',profile:'INLAND PETG Blue'},{manufacturer:'eSUN',profile:'eSUN PETG Translucent Blue'},{manufacturer:'INLAND',profile:'INLAND PLA White'}];
+const ctx={catalog};vm.createContext(ctx);vm.runInContext(fn,ctx);
+assert.equal(JSON.stringify(ctx.matchingProfiles('','petg blue')),'[0,1]');
+assert.equal(JSON.stringify(ctx.matchingProfiles('INLAND','petg blue')),'[0]');
+assert.equal(JSON.stringify(ctx.matchingProfiles('','nothing')),'[]');
+assert.equal(JSON.stringify(ctx.matchingProfiles('eSUN','')),'[1]');
+console.log('Global search: 4 scenarios passed');

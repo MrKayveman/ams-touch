@@ -1,0 +1,94 @@
+import base64,json,tempfile,threading,time,unittest,urllib.request,urllib.error
+from pathlib import Path
+from unittest.mock import Mock,patch
+from http.server import ThreadingHTTPServer
+from ams_touch.web import WebState,handler_for
+from ams_touch.operations import operation_lock
+from ams_touch.catalog import save_catalog
+from ams_touch.assign import UnverifiedWrite,assign_slot
+
+class Web(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory(); self.addCleanup(self.tmp.cleanup)
+        self.factory=Mock(); self.state=WebState(self.tmp.name,self.factory)
+        save_catalog(self.state.catalog,{'last_sync':'2026-01-01T00:00:00+00:00','manufacturers':{'INLAND':['INLAND PLA White']}})
+        self.slot={'slot':'A1','profile':'INLAND PLA White','color':'#FFFFFFFF','similarity':.99}
+        self.state.slots=[self.slot]
+        self.payload={'action':'assign','confirmed':True,'slot':'A1','manufacturer':'INLAND','profile':'INLAND PLA White','color':'#F0F0F0','expected':{'profile':self.slot['profile'],'color':self.slot['color']},'remember':True}
+    def wait(self):
+        for _ in range(200):
+            s=self.state.snapshot()
+            if s['job']['state']!='running':return s
+            time.sleep(.01)
+        self.fail('job did not finish')
+    def test_reject_missing_confirm(self):
+        with self.assertRaises(ValueError): self.state.start({'action':'read'})
+        self.factory.assert_not_called()
+    def test_reject_stale(self):
+        self.payload['expected']['color']='#000000FF'
+        with self.assertRaises(ValueError): self.state.start(self.payload)
+        self.factory.assert_not_called()
+    def test_reject_unknown_profile(self):
+        self.payload['profile']='not in catalog'
+        with self.assertRaises(ValueError): self.state.start(self.payload)
+    @patch('ams_touch.web.assign_slot')
+    def test_verified_assign(self,assign):
+        assign.return_value={'slot':'A1','profile':'INLAND PLA White','color':'#F0F0F0FF','status':'verified-readback'}
+        self.state.start(self.payload); s=self.wait()
+        self.assertEqual(s['job']['state'],'done'); self.assertEqual(s['slots'][0]['color'],'#F0F0F0FF')
+        self.assertEqual(assign.call_args.kwargs['expected'],self.payload['expected'])
+        self.assertEqual(self.state.profiles()[0]['source'],'remembered')
+    @patch('ams_touch.web.assign_slot',side_effect=UnverifiedWrite('sensitive remote error'))
+    def test_uncertain(self,assign):
+        self.state.start(self.payload); s=self.wait()
+        self.assertEqual(s['job']['state'],'error'); self.assertEqual(s['slots'],[])
+        self.assertNotIn('sensitive',s['job']['message']); self.assertFalse(self.state.overrides.exists()); assign.assert_called_once()
+    def test_lock_exclusion(self):
+        with operation_lock(self.tmp.name):
+            self.state.start({'action':'read','confirmed':True}); s=self.wait()
+            self.assertEqual(s['job']['state'],'error'); self.factory.assert_not_called()
+    @patch('ams_touch.web.read_slot')
+    def test_read_all(self,read):
+        read.side_effect=lambda c,s:{**self.slot,'slot':s}
+        self.state.start({'action':'read','confirmed':True}); s=self.wait()
+        self.assertEqual([x['slot'] for x in s['slots']],['A1','A2','A3','A4'])
+        self.assertEqual(s['job']['state'],'done')
+    def test_http_auth_csrf_static(self):
+        server=ThreadingHTTPServer(('127.0.0.1',0),handler_for(self.state,'admin','testpassword123'))
+        thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
+        self.addCleanup(server.server_close);self.addCleanup(server.shutdown)
+        url='http://127.0.0.1:'+str(server.server_port)
+        auth='Basic '+base64.b64encode(b'admin:testpassword123').decode()
+        def get(path,headers={},data=None):
+            return urllib.request.urlopen(urllib.request.Request(url+path,headers=headers,data=data),timeout=3)
+        with self.assertRaises(urllib.error.HTTPError) as exc:get('/api/state')
+        self.assertEqual(exc.exception.code,401)
+        with get('/',{'Authorization':auth}) as r:self.assertIn(b'AMS-Touch',r.read())
+        with get('/api/state',{'Authorization':auth}) as r:self.assertEqual(json.load(r)['csrf'],self.state.token)
+        for asset,marker in [('/mode.js',b'AMSChooseMode'),('/enhanced.css',b'.view-enhanced')]:
+            with get(asset,{'Authorization':auth}) as r:self.assertIn(marker,r.read())
+            with self.assertRaises(urllib.error.HTTPError) as exc:get(asset)
+            self.assertEqual(exc.exception.code,401)
+        with self.assertRaises(urllib.error.HTTPError) as exc:get('/api/operation',{'Authorization':auth,'Content-Type':'application/json'},b'{}')
+        self.assertEqual(exc.exception.code,403)
+        with self.assertRaises(urllib.error.HTTPError) as exc:get('/api/operation',{'Authorization':auth,'Content-Type':'application/json','X-AMS-CSRF':self.state.token},b'{}')
+        self.assertEqual(exc.exception.code,400)
+        self.factory.assert_not_called()
+
+class StaleLive(unittest.TestCase):
+    @patch('ams_touch.assign.close_readback')
+    @patch('ams_touch.assign.settings',return_value=({'profile':'PLA','color':'#FFFFFFFF'},''))
+    @patch('ams_touch.assign.open_slot',return_value=(2,3,.98))
+    def test_stale_even_if_noop(self,op,settings,close):
+        client=Mock(); confirm=Mock()
+        with self.assertRaisesRegex(RuntimeError,'changed since preview'):
+            assign_slot(client,'A1','Generic','PLA','#FFFFFF',confirm,expected={'profile':'PLA','color':'#000000FF'})
+        confirm.assert_not_called(); client.tool.assert_not_called();close.assert_called_once_with(client,3)
+
+class Progress(unittest.TestCase):
+    def test_progress_snapshot(self):
+        with tempfile.TemporaryDirectory() as directory:
+            state=WebState(directory)
+            state.job={'state':'running','message':'Starting','action':'assign'}
+            state.progress('Verifying',4,6)
+            self.assertEqual(state.snapshot()['job'],{'state':'running','message':'Verifying','action':'assign','step':4,'total':6})

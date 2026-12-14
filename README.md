@@ -1,0 +1,121 @@
+# AMS-Touch
+
+A lightweight, touch-first control panel for changing filament profiles and colors on a Bambu Lab P1S with one original four-slot AMS. Reuse an old tablet, or use a richer dashboard on a modern computer.
+
+**v0.1.0-rc3 — early preview.** Unofficial community project; not affiliated with Bambu Lab or LinuxServer.io. Tested on one printer and deployment. Not a replacement for Bambu Studio.
+
+## Features
+
+- Four AMS slot cards with profile and color readback.
+- Tap a slot, then choose a manufacturer, filament, color and review the assignment.
+- Discover the available filament catalog, including compatible custom profiles exposed by Bambu Studio; keep it in persistent storage.
+- Name-based RGB suggestions and remembered color preferences.
+- Lite and Enhanced presentation modes, plus an optional compact landscape layout; preferences are local to each browser.
+- Progress updates, shared operation lock, exact pending settings checks, one commit attempt and verified Bambu Studio readback.
+- Optional faster keyboard and accessibility scrollbar paths. No additional packages installed in Bambu Studio.
+
+## How it works
+
+```text
+Browser -> AMS-Touch container -> authenticated HTTPS Pelorus API
+         -> stock LinuxServer Bambu Studio container -> connected printer
+```
+
+AMS-Touch uses deterministic accessibility queries, visual icon detection and guarded GUI actions. No LLM service, API key, direct printer protocol bypass, Docker socket, privileged container or additional Bambu Studio packages are needed. Both containers must stay available; reserve the Bambu Studio GUI while an operation is running.
+
+## Compatibility
+
+Live tests used an x86-64 Unraid host, a P1S (firmware reported as 01.10.00.00), one original AMS and an external spool, and an English X11 LinuxServer Bambu Studio session with Selkies 2.3.0 (image build dated 2026-12-04). A 32-bit ARM touchscreen browser and desktop browser worked with earlier versions of the touch UI; the compact 1024×600 layout passed offline Chromium tests but still needs physical-panel validation. The browser device and container host need not share an architecture. Other printers, multiple AMS units, empty/RFID-specific slot layouts, non-English interfaces and other Bambu Studio releases are not validated. Only A1–A4 are editable; the external spool icon is used for detection, not editing.
+
+## Install
+
+### 1. Prepare Bambu Studio
+
+Install [LinuxServer Bambu Studio](https://docs.linuxserver.io/images/docker-bambustudio/) using its normal persistent `/config` mount. Preserve existing data when upgrading. Configure these supported environment variables in its container template:
+
+| Variable | Value |
+|---|---|
+| `PELORUS` | `true` |
+| `PIXELFLUX_WAYLAND` | `false` |
+| `CUSTOM_USER` | Your private WebUI username |
+| `PASSWORD` | Your private WebUI password |
+
+Use the normal HTTPS port (3001 by default), keep the container running, log into Bambu Studio and connect the printer. Open Device, show the AMS, and close all dialogs. Keep the GUI dedicated to AMS-Touch while operations are running. Do not expose Pelorus publicly: it can control the graphical session and run commands.
+
+### 2. Configure AMS-Touch
+
+Extract the source or clone the repository. Run from the project directory on the Docker host:
+
+```sh
+mkdir -p data
+sudo chown 10001:10001 data
+chmod 700 data
+umask 077
+cp config.example env.local
+chmod 600 env.local
+```
+
+On an Unraid root shell, omit `sudo`. Edit `env.local` with your own host address and credentials. The WebUI credentials are separate from Bambu Studio's credentials. Use a unique WebUI password of at least 12 characters. `AMS_BIND_IP` should be a trusted LAN interface address, or leave it as `127.0.0.1` for a local HTTPS reverse proxy.
+
+TLS verification for the Pelorus connection defaults to true. For a self-signed certificate, supply an appropriately trusted certificate/CA using `PELORUS_CA_FILE` and a read-only bind mount (see `compose.yaml` comment). Only for a deliberate isolated LAN test, `PELORUS_TLS_VERIFY=false` permits an unverified certificate; this weakens protection against interception. Do not share env files. Docker administrators can inspect environment variables.
+
+### 3. Build and launch
+
+```sh
+docker compose --env-file env.local up -d --build
+docker compose --env-file env.local logs -f ams-touch
+```
+
+This builds from source; no published registry image is required. If using Unraid, install with a local Docker build and the equivalent container settings (port 8080, persistent `/data`, environment variables, command `serve`, restart unless stopped). Keep credentials and appdata in persistent storage, not `/tmp`.
+
+Open `http://YOUR-LAN-IP:8080/` using the configured WebUI credentials (or access through a trusted HTTPS reverse proxy). **HTTP Basic credentials travel unencrypted on HTTP.** Prefer HTTPS, restrict access to trusted devices, and never expose either service directly to the internet.
+
+### 4. Use the panel
+
+1. With the printer idle and Bambu Studio reserved on Device, the first-run setup screen requires **Refresh filament catalog**. Confirm the printer is idle and Bambu Studio is reserved, then start the scan. Read/assign operations remain blocked during setup. A successful refresh automatically reads all four AMS slots under the same GUI lock and idle confirmation. If catalog discovery fails, correct the upstream UI and retry. If only the AMS read fails, the saved catalog is retained and Read AMS can be used to retry. Existing valid catalogs skip setup.
+2. Verify all four displayed slots. On later visits or after a restart, click **Read AMS** and confirm if a fresh slot snapshot is needed. Manual WebUI catalog refresh also reads the four slots automatically.
+3. Physically load the intended, printer/AMS-compatible filament. Tap a slot, choose manufacturer and profile, and review the suggested color or choose one yourself.
+4. On Review, confirm that the printer is idle, the filament matches, and the GUI is reserved. Apply once. Wait for verified readback. Never change an active or paused print's material settings.
+5. Select **Lite** and **Compact panel** on small touchscreens if desired. These preferences do not affect other browsers.
+
+## Safety and limitations
+
+- Printer idle and material compatibility are confirmed by the operator; the application does **not** independently detect them or prevent selecting all incompatible materials. Never use unattended.
+- Readback is Bambu Studio's reported configuration, not independent hardware telemetry. A commit can succeed even if readback fails. If unverified or aborted, inspect Bambu Studio, resolve any dialog, read the AMS again and verify the physical spool. Do not blindly resend a write.
+- Catalog discovery relies on the upstream UI and is not guaranteed exhaustive. Refresh is manual in the WebUI; a due timestamp is not an automatic refresh. Keep the last valid catalog if a scan fails.
+- The shared lock covers current AMS-Touch operations using the same local data directory; it cannot lock out manual Bambu Studio interaction or old builds. Never remove the lock file while any instance is active.
+- RGB colors are approximate; alpha/translucent color editing is not implemented. Generic profiles may not have a meaningful color suggestion. Learned overrides are profile-specific.
+- The optimization flags in `config.example` reflect the live-tested English X11 setup. Disable unsupported flags and resolve any unexpected UI state before a new operation. No automatic replay of a failed write. Upstream updates may require changes to automation.
+- Do not stop the service while an operation is running. Use a dedicated local host/network and keep both services updated. This preview has not undergone a professional security audit.
+
+## Troubleshooting
+
+```sh
+docker compose --env-file env.local logs --tail 100 ams-touch
+```
+
+For an unknown layout or detection failure, return Bambu Studio to Device, close all dialogs, check that one AMS plus external spool is visible and read again while idle. For a stale browser page, refresh or clear site data. To diagnose performance set `AMS_TIMING=true` and recreate the service. Use `AMS_ALT_HEX=false`, `AMS_ALT_SELECT=false`, `AMS_FAST_COLOR=false`, or `AMS_DIRECT_SCROLL=false` for compatibility if shortcuts or native scrolling fail. Disable experimental features before starting a new operation, not during a transaction.
+
+## Roadmap
+
+See [ROADMAP.md](ROADMAP.md). Initial scope is single-AMS manual operation; automatic printer state detection, automatic refresh, filament cloning, RGBA, wider printer support and registry/Unraid distribution are planned.
+
+## Development
+
+```sh
+python -m pip install -r requirements.txt
+python -m unittest discover -s tests -p 'test_*.py'
+node tests/test_search.js
+node tests/test_mode.js
+node tests/test_navigation.js
+```
+
+Optional browser tests use Playwright and Chromium with mock API responses (`python tests/browser_display.py`). They do not contact the printer. Contributions and reproducible bug reports are welcome once published. Remove credentials, printer identifiers and private profile data from any logs or screenshots you share.
+
+## Support the project
+
+AMS-Touch started as a way to give an old touchscreen a second life. If it helps you and you'd like to buy the developer a spool of filament, voluntary donations are appreciated, never required. There are no paid feature tiers. A public donation link will be added when available.
+
+## Credits and licensing
+
+Built using [Bambu Studio](https://github.com/bambulab/BambuStudio), [LinuxServer's Bambu Studio image](https://github.com/linuxserver/docker-bambustudio), [Pelorus](https://github.com/linuxserver/pelorus), AT-SPI, xdotool, Python, NumPy and OpenCV. See [THIRD_PARTY.md](THIRD_PARTY.md). The proposed release license is AGPL-3.0 because the detector contains geometry reconstructed from an upstream Bambu Studio icon. This private release candidate is not yet an approved public distribution; see the release checklist before publishing.

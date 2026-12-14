@@ -1,0 +1,21 @@
+# Copy to env.local; never commit the populated file.
+AMS_BIND_IP=127.0.0.1
+AMS_PORT=8080
+AMS_DATA_DIR=./data
+PELORUS_URL=https://YOUR_BAMBU_STUDIO_HOST:3001/api/pelorus
+PELORUS_USERNAME=your-bambu-webui-user
+PELORUS_PASSWORD=replace-with-your-private-password
+PELORUS_TLS_VERIFY=true
+# PELORUS_CA_FILE=/certs/pelorus-ca.pem
+AMS_WEB_USER=admin
+AMS_WEB_PASSWORD=REPLACE_WITH_UNIQUE_12_PLUS_CHAR_PASSWORD
+# Live-tested English X11 profile; disable if unsupported.
+AMS_KEEPALIVE=true
+AMS_TIMING=false
+AMS_FAST_COLOR=true
+AMS_QUICK_TABS=true
+AMS_ALT_HEX=true
+AMS_ALT_SELECT=true
+AMS_FAST_PROFILE=true
+AMS_ADAPTIVE_SCROLL=true
+AMS_DIRECT_SCROLL=true

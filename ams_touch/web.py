@@ -1,0 +1,147 @@
+"""LAN-only pre-alpha WebUI; no direct Pelorus access from browsers."""
+import base64
+import hmac
+import json
+import os
+import re
+import secrets
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from .pelorus import Pelorus
+from .slots import read_slot
+from .assign import assign_slot, UnverifiedWrite
+from .catalog import scan, save_catalog
+from .colors import suggest, load_overrides, remember
+from .operations import operation_lock, OperationBusy
+from .scheduler import status
+
+SLOTS=('A1','A2','A3','A4')
+
+class WebState:
+    def __init__(self, data_dir='/data', factory=Pelorus):
+        self.data=Path(data_dir); self.factory=factory
+        self.catalog=self.data/'filaments.json'; self.overrides=self.data/'colors.json'
+        self.guard=threading.Lock(); self.slots=[]; self.job={'state':'idle','message':'Read AMS to begin.'}
+        self.token=secrets.token_urlsafe(32)
+    def profiles(self):
+        if not status(self.catalog)['last_sync']: return []
+        try: data=json.loads(self.catalog.read_text())['manufacturers']
+        except FileNotFoundError: return []
+        overrides=load_overrides(self.overrides)
+        return [{'manufacturer':m,'profile':p,**suggest(m,p,overrides=overrides)} for m,ps in data.items() for p in ps]
+    def snapshot(self):
+        with self.guard:
+            return {'slots':list(self.slots),'job':dict(self.job),'catalog':status(self.catalog),'csrf':self.token}
+    def start(self, data):
+        if not isinstance(data,dict) or data.get('confirmed') is not True: raise ValueError('Confirm printer idle and reserve Bambu Studio.')
+        action=data.get('action')
+        if action not in ('read','refresh','assign'): raise ValueError('Invalid operation')
+        with self.guard:
+            if self.job['state']=='running': raise OperationBusy('A WebUI operation is already running')
+            if action!='refresh' and not status(self.catalog)['last_sync']:
+                raise ValueError('Initial catalog refresh required. Refresh catalog first.')
+            expected=None
+            if action=='assign':
+                slot=data.get('slot'); m=data.get('manufacturer'); p=data.get('profile'); color=data.get('color')
+                if slot not in SLOTS or not isinstance(color,str) or not re.fullmatch(r'#[0-9a-fA-F]{6}',color): raise ValueError('Invalid slot or color')
+                if not any(x['manufacturer']==m and x['profile']==p for x in self.profiles()): raise ValueError('Profile is not in the current catalog')
+                expected=next((x for x in self.slots if x['slot']==slot),None)
+                if expected is None or data.get('expected')!={k:expected[k] for k in ('profile','color')}: raise ValueError('Read AMS again; selected slot is stale')
+                expected={k:expected[k] for k in ('profile','color')}
+                if not isinstance(data.get('remember',False),bool): raise ValueError('Invalid remember option')
+            self.job={'state':'running','message':'Waiting for GUI lock...','action':action}
+            if action=='refresh' and not status(self.catalog)['last_sync']:
+                self.job['initial_setup']=True
+            threading.Thread(target=self.run,args=(dict(data),expected),daemon=True).start()
+    def progress(self,message,step=None,total=None):
+        with self.guard:
+            self.job['message']=message
+            if step is not None: self.job.update(step=step,total=total)
+    def read_all(self,client,prefix=''):
+        slots=[]
+        for i,s in enumerate(SLOTS,1):
+            self.progress(prefix+'Reading '+s+'...',i,len(SLOTS)); slots.append(read_slot(client,s))
+        return slots
+    def run(self,data,expected):
+        action=data['action']; new_slots=None; catalog_saved=False
+        try:
+            with operation_lock(self.data):
+                if action!='refresh' and not status(self.catalog)['last_sync']:
+                    raise ValueError('Initial catalog refresh required')
+                (self.data/'refresh-approval.json').unlink(missing_ok=True)
+                client=self.factory()
+                if action=='read':
+                    new_slots=self.read_all(client)
+                    message='All four slots read. No changes submitted.'
+                elif action=='refresh':
+                    self.progress('Scanning filament catalog...')
+                    save_catalog(self.catalog,scan(client,progress=self.progress)); catalog_saved=True
+                    # Keep the same GUI lock and idle confirmation for both read-only phases.
+                    new_slots=self.read_all(client,'Catalog refreshed. ')
+                    message='Catalog refreshed and all four AMS slots read. No changes submitted.'
+                else:
+                    self.progress('Checking '+data['slot']+' and applying confirmed settings...')
+                    result=assign_slot(client,data['slot'],data['manufacturer'],data['profile'],data['color'],lambda:True,expected=expected,progress=self.progress)
+                    if result['status'] not in ('no-change','verified-readback'): raise RuntimeError('Assignment not verified')
+                    new_slots=[{**x,**{k:result[k] for k in ('profile','color')}} if x['slot']==data['slot'] else x for x in self.slots]
+                    message='Verified '+data['slot']+'.' if result['status']=='verified-readback' else 'No change needed.'
+                    if data.get('remember'):
+                        try: remember(self.overrides,data['manufacturer'],data['profile'],data['color'])
+                        except Exception: message+=' Color preference could not be saved.'
+            with self.guard:
+                if new_slots is not None: self.slots=new_slots
+                self.job={'state':'done','message':message,'action':action}
+        except OperationBusy:
+            with self.guard: self.job={'state':'error','message':'Another AMS-Touch operation is running. Read again when idle.','action':action}; self.slots=[]
+        except UnverifiedWrite:
+            with self.guard: self.job={'state':'error','message':'Write outcome unverified. Inspect Bambu Studio and read AMS again. Do not resend blindly.','action':action}; self.slots=[]
+        except Exception:
+            # No remote exception text, credentials or HTTP response payloads in UI/logs.
+            with self.guard: self.job={'state':'error','message':('Catalog saved, but AMS read failed. Check Bambu Studio Device tab, close unexpected dialogs and tap Read AMS to retry.' if catalog_saved else 'Catalog refresh failed. Check Bambu Studio Device tab, close unexpected dialogs and retry.') if action=='refresh' else 'Operation aborted. Check Bambu Studio Device tab, close unexpected dialogs and read AMS again.','action':action}; self.slots=[]
+
+def handler_for(state, username, password):
+    expected=('Basic '+base64.b64encode((username+':'+password).encode()).decode()).encode()
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self,*args): pass
+        def send(self,code,body,kind='application/json; charset=utf-8'):
+            if not isinstance(body,bytes): body=json.dumps(body).encode()
+            self.send_response(code); self.send_header('Content-Type',kind); self.send_header('Content-Length',str(len(body)))
+            self.send_header('Cache-Control','no-store'); self.send_header('X-Content-Type-Options','nosniff'); self.send_header('X-Frame-Options','DENY')
+            self.send_header('Content-Security-Policy',"default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'")
+            self.end_headers(); self.wfile.write(body)
+        def auth(self):
+            supplied=self.headers.get('Authorization','').encode()
+            if hmac.compare_digest(supplied,expected): return True
+            self.send_response(401); self.send_header('WWW-Authenticate','Basic realm="AMS-Touch"'); self.send_header('Content-Length','0'); self.send_header('Cache-Control','no-store'); self.end_headers(); return False
+        def do_GET(self):
+            if not self.auth(): return
+            try:
+                if self.path=='/api/state': self.send(200,state.snapshot())
+                elif self.path=='/api/catalog': self.send(200,state.profiles())
+                elif self.path in ('/','/app.js','/app.css','/mode.js','/enhanced.css'):
+                    name,kind={'/':('index.html','text/html'),'/app.js':('app.js','application/javascript'),'/app.css':('app.css','text/css'),'/mode.js':('mode.js','application/javascript'),'/enhanced.css':('enhanced.css','text/css')}[self.path]
+                    self.send(200,(Path(__file__).parent/'static'/name).read_bytes(),kind+'; charset=utf-8')
+                else: self.send(404,{'error':'Not found'})
+            except Exception: self.send(500,{'error':'Unable to read application data'})
+        def do_POST(self):
+            if not self.auth(): return
+            if self.path!='/api/operation': return self.send(404,{'error':'Not found'})
+            if not hmac.compare_digest(self.headers.get('X-AMS-CSRF',''),state.token): return self.send(403,{'error':'Missing or expired request token. Reload page.'})
+            if self.headers.get('Content-Type','').split(';')[0]!='application/json': return self.send(415,{'error':'JSON required'})
+            try:
+                size=int(self.headers.get('Content-Length','0'))
+                if not 0<size<=8192: raise ValueError('Invalid request size')
+                data=json.loads(self.rfile.read(size)); state.start(data); self.send(202,{'accepted':True})
+            except OperationBusy as exc: self.send(409,{'error':str(exc)})
+            except (ValueError,TypeError) as exc: self.send(400,{'error':str(exc)})
+            except Exception: self.send(500,{'error':'Operation could not start'})
+    return Handler
+
+def serve(data_dir):
+    username=os.environ.get('AMS_WEB_USER','admin'); password=os.environ.get('AMS_WEB_PASSWORD','')
+    if not username or ':' in username or len(password)<12: raise ValueError('Set AMS_WEB_USER and AMS_WEB_PASSWORD (12+ characters)')
+    state=WebState(data_dir)
+    server=ThreadingHTTPServer(('0.0.0.0',8080),handler_for(state,username,password))
+    print('AMS-Touch LAN test WebUI listening on port 8080; HTTP only, do not expose externally.',flush=True)
+    server.serve_forever()

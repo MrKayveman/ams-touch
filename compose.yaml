@@ -1,0 +1,17 @@
+services:
+  ams-touch:
+    build: .
+    image: ams-touch:0.1.0-rc3
+    restart: unless-stopped
+    command: [serve]
+    env_file: env.local
+    ports:
+      - "${AMS_BIND_IP:-127.0.0.1}:${AMS_PORT:-8080}:8080"
+    volumes:
+      - "${AMS_DATA_DIR:-./data}:/data"
+      # For a trusted local CA, uncomment and set PELORUS_CA_FILE in env.local:
+      # - ./pelorus-ca.pem:/certs/pelorus-ca.pem:ro
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
