@@ -124,10 +124,6 @@ node tests/test_navigation.js
 
 Optional browser tests use Playwright and Chromium with mock API responses (`python tests/browser_display.py`). They do not contact the printer. Contributions and reproducible bug reports are welcome once published. Remove credentials, printer identifiers and private profile data from any logs or screenshots you share.
 
-## Support the project
-
-AMS-Touch started as a way to give an old touchscreen a second life. If it helps you and you'd like to buy the developer a spool of filament, voluntary donations are appreciated, never required. There are no paid feature tiers. A public donation link will be added when available.
-
 ## Development and AI Disclosure
 
 AMS-Touch was developed with extensive assistance from OpenAI's ChatGPT.
