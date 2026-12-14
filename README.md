@@ -128,6 +128,16 @@ Optional browser tests use Playwright and Chromium with mock API responses (`pyt
 
 AMS-Touch started as a way to give an old touchscreen a second life. If it helps you and you'd like to buy the developer a spool of filament, voluntary donations are appreciated, never required. There are no paid feature tiers. A public donation link will be added when available.
 
+## Development and AI Disclosure
+
+AMS-Touch was developed with extensive assistance from OpenAI's ChatGPT.
+
+AI was used to assist with software architecture, code generation, debugging, automated testing, and documentation. The project's direction, feature requirements, design decisions, and real-world testing were led by the project's maintainer.
+
+While considerable effort has been made to test and validate the generated code, bugs and unexpected behavior may still exist. Community contributions, code reviews, and constructive feedback are welcome.
+
+This project is also an experiment in what can be accomplished through collaboration between a human with a technical background and artificial intelligence.
+
 ## Credits and licensing
 
 AMS-Touch is licensed under the GNU Affero General Public
