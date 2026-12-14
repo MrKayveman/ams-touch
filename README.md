@@ -1,3 +1,15 @@
+
+## Screenshots
+
+### AMS Overview
+![AMS Overview](screenshots/main-interface.png)
+
+### Manufacturer Selection
+![Manufacturer Selection](screenshots/manufacturer-selection.png)
+
+### Filament Profile Selection
+![Filament Profile Selection](screenshots/filament-selection.png)
+
 # AMS-Touch
 
 A lightweight, touch-first control panel for changing filament profiles and colors on a Bambu Lab P1S with one original four-slot AMS. Reuse an old tablet, or use a richer dashboard on a modern computer.
@@ -37,10 +49,12 @@ Install [LinuxServer Bambu Studio](https://docs.linuxserver.io/images/docker-bam
 |---|---|
 | `PELORUS` | `true` |
 | `PIXELFLUX_WAYLAND` | `false` |
-| `CUSTOM_USER` | Your private WebUI username |
-| `PASSWORD` | Your private WebUI password |
+| `CUSTOM_USER` | Create a username here |
+| `PASSWORD` | Create a password here |
 
-Use the normal HTTPS port (3001 by default), keep the container running, log into Bambu Studio and connect the printer. Open Device, show the AMS, and close all dialogs. Keep the GUI dedicated to AMS-Touch while operations are running. Do not expose Pelorus publicly: it can control the graphical session and run commands.
+Use the normal HTTPS port (3001 by default) and keep the container running. Once the container is running, open the Bambu Studio WebUI, install the Bambu Network plug-in when prompted, and sign in to your Bambu Lab account. Connect your printer to Bambu Studio and verify that it is accessible before proceeding. These steps are required for AMS-Touch to work with this configuration.
+
+**Required: Bambu Studio must be open on the Device tab, with the printer connected, the AMS visible, and all dialogs closed before using AMS-Touch.** Leaving another tab or a dialog (including the About Bambu Studio window) open can cause catalog discovery, AMS reads, or filament assignments to fail. Keep Bambu Studio on Device and dedicate its GUI to AMS-Touch throughout each operation. **Do not expose Pelorus publicly: it can control the graphical session and run commands.**
 
 ### 2. Configure AMS-Touch
 
@@ -57,7 +71,7 @@ chmod 600 env.local
 
 On an Unraid root shell, omit `sudo`. Edit `env.local` with your own host address and credentials. The WebUI credentials are separate from Bambu Studio's credentials. Use a unique WebUI password of at least 12 characters. `AMS_BIND_IP` should be a trusted LAN interface address, or leave it as `127.0.0.1` for a local HTTPS reverse proxy.
 
-TLS verification for the Pelorus connection defaults to true. For a self-signed certificate, supply an appropriately trusted certificate/CA using `PELORUS_CA_FILE` and a read-only bind mount (see `compose.yaml` comment). Only for a deliberate isolated LAN test, `PELORUS_TLS_VERIFY=false` permits an unverified certificate; this weakens protection against interception. Do not share env files. Docker administrators can inspect environment variables.
+The example configuration sets `PELORUS_TLS_VERIFY=false` to accommodate the self-signed HTTPS certificates commonly used by local Bambu Studio containers. HTTPS traffic remains encrypted, but the server's identity is not verified, leaving the connection vulnerable to interception or impersonation. Use this setting only on a trusted, isolated local network. **Enable certificate verification whenever possible.** Set `PELORUS_TLS_VERIFY=true` and, for a self-signed certificate, supply an appropriately trusted certificate/CA using `PELORUS_CA_FILE` and a read-only bind mount (see the `compose.yaml` comment). If `PELORUS_TLS_VERIFY` is omitted, AMS-Touch defaults to `true`. Do not share env files. Docker administrators can inspect environment variables.
 
 ### 3. Build and launch
 
@@ -71,6 +85,8 @@ This builds from source; no published registry image is required. If using Unrai
 Open `http://YOUR-LAN-IP:8080/` using the configured WebUI credentials (or access through a trusted HTTPS reverse proxy). **HTTP Basic credentials travel unencrypted on HTTP.** Prefer HTTPS, restrict access to trusted devices, and never expose either service directly to the internet.
 
 ### 4. Use the panel
+
+**Before starting the initial setup or clicking Refresh filament catalog or Read AMS, verify that Bambu Studio is on its Device tab with the AMS visible and no dialogs open.** Do not leave the About window, settings dialogs, or other screens open. Keep the printer idle and do not interact with Bambu Studio during the operation.
 
 1. With the printer idle and Bambu Studio reserved on Device, the first-run setup screen requires **Refresh filament catalog**. Confirm the printer is idle and Bambu Studio is reserved, then start the scan. Read/assign operations remain blocked during setup. A successful refresh automatically reads all four AMS slots under the same GUI lock and idle confirmation. If catalog discovery fails, correct the upstream UI and retry. If only the AMS read fails, the saved catalog is retained and Read AMS can be used to retry. Existing valid catalogs skip setup.
 2. Verify all four displayed slots. On later visits or after a restart, click **Read AMS** and confirm if a fresh slot snapshot is needed. Manual WebUI catalog refresh also reads the four slots automatically.
@@ -94,7 +110,7 @@ Open `http://YOUR-LAN-IP:8080/` using the configured WebUI credentials (or acces
 docker compose --env-file env.local logs --tail 100 ams-touch
 ```
 
-For an unknown layout or detection failure, return Bambu Studio to Device, close all dialogs, check that one AMS plus external spool is visible and read again while idle. For a stale browser page, refresh or clear site data. To diagnose performance set `AMS_TIMING=true` and recreate the service. Use `AMS_ALT_HEX=false`, `AMS_ALT_SELECT=false`, `AMS_FAST_COLOR=false`, or `AMS_DIRECT_SCROLL=false` for compatibility if shortcuts or native scrolling fail. Disable experimental features before starting a new operation, not during a transaction.
+**If initial setup, catalog discovery, or AMS reading fails, check Bambu Studio's screen first.** Close any open dialogs (including About Bambu Studio), return to Device, and verify that one AMS plus external spool is visible and the printer is idle before retrying a read-only operation. If an assignment failed or its outcome is uncertain, inspect the current settings and read back the AMS before considering another write; do not blindly retry. For a stale browser page, refresh or clear site data. To diagnose performance set `AMS_TIMING=true` and recreate the service. Use `AMS_ALT_HEX=false`, `AMS_ALT_SELECT=false`, `AMS_FAST_COLOR=false`, or `AMS_DIRECT_SCROLL=false` for compatibility if shortcuts or native scrolling fail. Disable experimental features before starting a new operation, not during a transaction.
 
 ## Roadmap
 
@@ -112,9 +128,15 @@ node tests/test_navigation.js
 
 Optional browser tests use Playwright and Chromium with mock API responses (`python tests/browser_display.py`). They do not contact the printer. Contributions and reproducible bug reports are welcome once published. Remove credentials, printer identifiers and private profile data from any logs or screenshots you share.
 
-## Support the project
+## Development and AI Disclosure
 
-AMS-Touch started as a way to give an old touchscreen a second life. If it helps you and you'd like to buy the developer a spool of filament, voluntary donations are appreciated, never required. There are no paid feature tiers. A public donation link will be added when available.
+AMS-Touch was developed with extensive assistance from OpenAI's ChatGPT.
+
+AI was used to assist with software architecture, code generation, debugging, automated testing, and documentation. The project's direction, feature requirements, design decisions, and real-world testing were led by the project's maintainer.
+
+While considerable effort has been made to test and validate the generated code, bugs and unexpected behavior may still exist. Community contributions, code reviews, and constructive feedback are welcome.
+
+This project is also an experiment in what can be accomplished through collaboration between a human with a technical background and artificial intelligence.
 
 ## Credits and licensing
 
