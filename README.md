@@ -1,3 +1,16 @@
+# AMS-Touch
+
+A lightweight, touch-first control panel for changing filament profiles and colors on a Bambu Lab P1S with one original four-slot AMS. Reuse an old tablet, or use a richer dashboard on a modern computer.
+
+**v0.1.0-rc3 — early preview.** Unofficial community project; not affiliated with Bambu Lab or LinuxServer.io. Tested on one printer and deployment. Not a replacement for Bambu Studio.
+
+## Why AMS-Touch?
+
+AMS-Touch started with a simple problem: I wanted to change filament profiles and colors on my Bambu Lab P1S without having to walk over to my computer every time I swapped a spool.
+
+I had an old touchscreen tablet that I wanted to give a second life as a dedicated control panel next to the printer. I wanted to be able to select my existing custom Bambu Studio filament profiles directly from that screen, without navigating the full slicer interface. I couldn't find a solution that did what I wanted, so I decided to build one.
+
+The goal is simple: make everyday filament changes more convenient, reuse hardware that might otherwise sit unused, and share the result as free and open-source software so others can benefit from it too.
 
 ## Screenshots
 
@@ -11,12 +24,6 @@
 
 ### Filament Profile Selection
 ![Filament Profile Selection](screenshots/filament-selection.png)
-
-# AMS-Touch
-
-A lightweight, touch-first control panel for changing filament profiles and colors on a Bambu Lab P1S with one original four-slot AMS. Reuse an old tablet, or use a richer dashboard on a modern computer.
-
-**v0.1.0-rc3 — early preview.** Unofficial community project; not affiliated with Bambu Lab or LinuxServer.io. Tested on one printer and deployment. Not a replacement for Bambu Studio.
 
 ## Features
 
