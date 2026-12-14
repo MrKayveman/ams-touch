@@ -1,6 +1,8 @@
 
 ## Screenshots
 
+### Initial Setup
+![Initial Setup](screenshots/initial-setup.png)
 ### AMS Overview
 ![AMS Overview](screenshots/main-interface.png)
 
