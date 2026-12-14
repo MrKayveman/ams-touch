@@ -1,22 +1,65 @@
-# Third-party provenance
 
-The icon template in `ams_touch/vision.py` was reconstructed from geometry of Bambu Studio's `resources/images/ams_editable.svg` and `ams_editable_light.svg`, inspected in the installed application. Upstream: https://github.com/bambulab/BambuStudio (GNU Affero General Public License v3, https://github.com/bambulab/BambuStudio/blob/master/LICENSE). The exact upstream revision and asset-specific notices have not yet been recorded. Before public redistribution, verify these notices and include the required license text and attribution, or replace the template with an independently authored detector. AGPL-3.0 is the proposed license for the combined distribution, pending owner approval and verification. This candidate does not redistribute the Bambu Studio binary.
+# Third-Party Attribution
 
-Runtime dependencies are installed from their upstream packages: OpenCV Python headless (https://github.com/opencv/opencv-python), NumPy (https://numpy.org), and the Python base image (https://hub.docker.com/_/python). Their respective notices and any bundled dependency licenses apply. Pelorus, AT-SPI and xdotool run in the separately installed LinuxServer container; this package does not distribute their binaries. Do not imply endorsement by upstream projects.
+## Bambu Studio
 
-### Upstream Version and Tested Environment
+AMS-Touch incorporates reconstructed icon geometry in
+`ams_touch/vision.py` for visual detection of AMS editing controls.
 
-- Bambu Studio version: 2.9.2.62
-- Upstream release tag: v02.09.02.62
-- Upstream release commit: 23a3375
-- Tested environment: Bambu Studio running in Docker on Unraid
+- Upstream project: https://github.com/bambulab/BambuStudio
 - Copyright (C) 2021-2025 Lunkuo
+- Upstream license: GNU Affero General Public License v3.0
+- Installed version inspected: 2.9.2.62
+- Corresponding upstream release: v02.09.02.62
+- Tested environment: Docker on Unraid
 
-Upstream source:
+### Original Assets
+
+- `resources/images/ams_editable.svg`
+- `resources/images/ams_editable_light.svg`
+
+The original SVG geometry was adapted into Python-based
+image detection templates. Neither installed SVG contained
+a separate copyright or license declaration.
+
+### Installed Asset SHA-256 Checksums
+
+ams_editable.svg:
+2181a4f0d28bcd1340606e9caf17a0bb9b59ea31da431f8c159e260d6ea1fe88
+
+ams_editable_light.svg:
+057fa45d5759290d1d6fca24475ade0b3c820235c1f5d07860d6402a51a4c9ab
+
+### Upstream Source and License
+
+Source:
 https://github.com/bambulab/BambuStudio/tree/v02.09.02.62
 
-Upstream license:
+License:
 https://github.com/bambulab/BambuStudio/blob/v02.09.02.62/LICENSE
 
-AMS-Touch is an independent community project and is
-not affiliated with, endorsed by, or sponsored by Bambu Lab.
+AMS-Touch is distributed under AGPL-3.0.
+See the LICENSE file for the full license terms.
+
+AMS-Touch does not redistribute the Bambu Studio binary.
+
+## Runtime Dependencies
+
+- OpenCV Python Headless: https://github.com/opencv/opencv-python
+- NumPy: https://numpy.org
+- Python Docker base image: https://hub.docker.com/_/python
+
+These dependencies retain their respective licenses and
+copyright notices.
+
+## External Components
+
+Pelorus, AT-SPI and xdotool run in the separately installed
+LinuxServer container. AMS-Touch does not distribute their
+binaries.
+
+## Independence
+
+AMS-Touch is an independent community project and is not
+affiliated with, endorsed by, or sponsored by Bambu Lab
+or any of the upstream projects.
