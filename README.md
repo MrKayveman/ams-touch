@@ -52,7 +52,7 @@ Install [LinuxServer Bambu Studio](https://docs.linuxserver.io/images/docker-bam
 | `CUSTOM_USER` | Create a username here |
 | `PASSWORD` | Create a password here |
 
-Use the normal HTTPS port (3001 by default), keep the container running, log into Bambu Studio and connect the printer. Open Device, show the AMS, and close all dialogs. Keep the GUI dedicated to AMS-Touch while operations are running. Do not expose Pelorus publicly: it can control the graphical session and run commands.
+Use the normal HTTPS port (3001 by default), keep the container running, log into Bambu Studio and connect the printer. Open Device, show the AMS, and close all dialogs. Keep the GUI dedicated to AMS-Touch while operations are running. **Do not expose Pelorus publicly: it can control the graphical session and run commands.**
 
 ### 2. Configure AMS-Touch
 
