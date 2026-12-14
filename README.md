@@ -119,3 +119,15 @@ AMS-Touch started as a way to give an old touchscreen a second life. If it helps
 ## Credits and licensing
 
 Built using [Bambu Studio](https://github.com/bambulab/BambuStudio), [LinuxServer's Bambu Studio image](https://github.com/linuxserver/docker-bambustudio), [Pelorus](https://github.com/linuxserver/pelorus), AT-SPI, xdotool, Python, NumPy and OpenCV. See [THIRD_PARTY.md](THIRD_PARTY.md). The proposed release license is AGPL-3.0 because the detector contains geometry reconstructed from an upstream Bambu Studio icon. This private release candidate is not yet an approved public distribution; see the release checklist before publishing.
+
+## Support Development
+
+AMS-Touch is free and open-source software.
+
+If you find this project useful, consider supporting
+its continued development. Donations are entirely
+optional and will never be required to access features.
+
+[![Donate with PayPal](https://img.shields.io/badge/Donate-PayPal-00457C?style=for-the-badge&logo=paypal)](https://www.paypal.com/donate/?hosted_button_id=MS4TB9SNYP3G4)
+
+Thank you for your support!
