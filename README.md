@@ -71,7 +71,7 @@ chmod 600 env.local
 
 On an Unraid root shell, omit `sudo`. Edit `env.local` with your own host address and credentials. The WebUI credentials are separate from Bambu Studio's credentials. Use a unique WebUI password of at least 12 characters. `AMS_BIND_IP` should be a trusted LAN interface address, or leave it as `127.0.0.1` for a local HTTPS reverse proxy.
 
-TLS verification for the Pelorus connection defaults to true. For a self-signed certificate, supply an appropriately trusted certificate/CA using `PELORUS_CA_FILE` and a read-only bind mount (see `compose.yaml` comment). Only for a deliberate isolated LAN test, `PELORUS_TLS_VERIFY=false` permits an unverified certificate; this weakens protection against interception. Do not share env files. Docker administrators can inspect environment variables.
+The example configuration sets `PELORUS_TLS_VERIFY=false` to accommodate the self-signed HTTPS certificates commonly used by local Bambu Studio containers. HTTPS traffic remains encrypted, but the server's identity is not verified, leaving the connection vulnerable to interception or impersonation. Use this setting only on a trusted, isolated local network. **Enable certificate verification whenever possible.** Set `PELORUS_TLS_VERIFY=true` and, for a self-signed certificate, supply an appropriately trusted certificate/CA using `PELORUS_CA_FILE` and a read-only bind mount (see the `compose.yaml` comment). If `PELORUS_TLS_VERIFY` is omitted, AMS-Touch defaults to `true`. Do not share env files. Docker administrators can inspect environment variables.
 
 ### 3. Build and launch
 
