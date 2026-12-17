@@ -9,6 +9,7 @@ from ams_touch.assign import UnverifiedWrite,assign_slot
 
 class Web(unittest.TestCase):
     def setUp(self):
+        guard=patch('ams_touch.web.preflight'); self.guard_mock=guard.start(); self.addCleanup(guard.stop)
         self.tmp=tempfile.TemporaryDirectory(); self.addCleanup(self.tmp.cleanup)
         self.factory=Mock(); self.state=WebState(self.tmp.name,self.factory)
         save_catalog(self.state.catalog,{'last_sync':'2026-01-01T00:00:00+00:00','manufacturers':{'INLAND':['INLAND PLA White']}})

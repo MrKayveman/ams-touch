@@ -8,6 +8,7 @@ import test_web
 
 class Startup(unittest.TestCase):
     def setUp(self):
+        guard=patch('ams_touch.web.preflight'); self.guard_mock=guard.start(); self.addCleanup(guard.stop)
         self.tmp=tempfile.TemporaryDirectory(); self.addCleanup(self.tmp.cleanup)
         self.root=Path(self.tmp.name); self.factory=Mock(); self.state=WebState(self.root,self.factory)
         save_catalog(self.state.catalog,{'last_sync':utcnow().isoformat(),'manufacturers':{'INLAND':['PLA']}})

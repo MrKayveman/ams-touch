@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from .pelorus import Pelorus
+from .gui import preflight, GUIBlocked
 from .slots import read_slot
 from .assign import assign_slot, UnverifiedWrite
 from .catalog import scan, save_catalog
@@ -93,6 +94,8 @@ class WebState:
                     raise ValueError('Initial catalog refresh required')
                 (self.data/'refresh-approval.json').unlink(missing_ok=True)
                 client=self.factory()
+                self.progress("Checking Bambu Studio windows and Device tab...")
+                preflight(client)
                 if action=='read':
                     new_slots=self.read_all(client)
                     message='All four slots read. No changes submitted.'
@@ -123,6 +126,8 @@ class WebState:
                 self.job={'state':'done','message':message,'action':action}
         except OperationBusy:
             with self.guard: self.job={'state':'error','message':'Another AMS-Touch operation is running. Read again when idle.','action':action}; self.slots=[]
+        except GUIBlocked:
+            with self.guard: self.job={'state':'error','message':'Bambu Studio not ready. Close unexpected dialogs, open Device with AMS visible, confirm printer idle and retry.','action':action}; self.slots=[]
         except UnverifiedWrite:
             with self.guard: self.job={'state':'error','message':'Write outcome unverified. Inspect Bambu Studio and read AMS again. Do not resend blindly.','action':action}; self.slots=[]
         except Exception:
