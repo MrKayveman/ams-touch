@@ -13,7 +13,7 @@ from .scheduler import status, approve, tick, watch
 
 def main():
     p=argparse.ArgumentParser(description='AMS-Touch standalone integration pre-alpha')
-    p.add_argument('command',choices=['read-all','read-slot','assign','refresh-catalog','suggest-color','suggest-catalog','catalog-status','approve-refresh','scheduler-tick','watch-catalog','serve'])
+    p.add_argument('command',choices=['read-all','read-slot','assign','refresh-catalog','suggest-color','suggest-catalog','catalog-status','approve-refresh','scheduler-tick','watch-catalog','activity','serve'])
     p.add_argument('--data-dir',default='/data')
     p.add_argument('--slot',choices=['A1','A2','A3','A4'])
     p.add_argument('--manufacturer')
@@ -55,6 +55,11 @@ def main():
             print(tick(a.data_dir,a.catalog_path,Pelorus)); return 0
         if a.command=='watch-catalog':
             watch(a.data_dir,a.catalog_path,Pelorus); return 0
+        if a.command=='activity':
+            from .activity import inspect
+            with operation_lock(a.data_dir):
+                print(json.dumps(inspect(Pelorus()),indent=2))
+            return 0
         with operation_lock(a.data_dir):
             # An intervening manual GUI operation invalidates a queued approval.
             (Path(a.data_dir)/'refresh-approval.json').unlink(missing_ok=True)
