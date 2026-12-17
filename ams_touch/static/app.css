@@ -35,3 +35,9 @@ body.layout-compact{height:100vh;min-height:0;display:flex;flex-direction:column
 
 /* First-run setup uses the same lightweight layout on every device. */
 #setup{max-width:680px;margin:12px auto;padding:18px;background:#1c2730;border:1px solid #3b4c58;border-radius:12px;overflow:auto}#setup p{margin:8px 0}#setupHint{color:#a9bac6;font-size:14px}.layout-compact #setup{max-height:calc(100vh - 180px);padding:12px}.layout-compact #setup .primary{margin-top:8px}
+
+/* Static, lightweight blocking screen, shared by Lite and Enhanced modes. */
+#loadingScreen{position:fixed;inset:0;top:0;right:0;bottom:0;left:0;z-index:1000;overflow:auto;background:#10151a;color:#e8eef2;text-align:center;padding:24px 12px}
+.loadingCard{max-width:520px;margin:12vh auto 0;padding:24px 18px;border:1px solid #3b4c58;border-radius:12px;background:#1c2730}
+.loadingCard .brand{margin-bottom:18px}.loadingCard h2{font-size:22px;margin:0 0 10px}.loadingCard p{margin:8px 0;overflow-wrap:break-word}.loadingCard #loadingStage{color:#a9bac6;font-size:14px}.loadingCard button{margin:12px 0 0}
+@media(max-height:420px){.loadingCard{margin:0 auto;padding:12px}}
