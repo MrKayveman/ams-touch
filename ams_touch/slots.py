@@ -3,6 +3,7 @@ import re
 import time
 from .vision import detect, walk
 from .timing import timed
+from .gui import retrieval_dialog, PrinterInfoPending
 
 def center(n):
     b=n['bounds']; return [b['x']+b['w']//2,b['y']+b['h']//2]
@@ -21,7 +22,9 @@ def focused(client,wid):
 def wait_material(client,parent):
     deadline=time.monotonic()+8
     while time.monotonic()<deadline:
-        matches=[w for w in client.desktop()['windows'] if w['title']=='Materials Setting' and w['parent']==parent and w['focused'] and w['mapped'] and w['app_id']=='BambuStudio']
+        desktop=client.desktop()
+        if retrieval_dialog(client,desktop,parent): raise PrinterInfoPending('Printer information is being retrieved')
+        matches=[w for w in desktop['windows'] if w['title']=='Materials Setting' and w['parent']==parent and w['focused'] and w['mapped'] and w['app_id']=='BambuStudio']
         if len(matches)==1: return matches[0]['id']
         time.sleep(.25)
     raise RuntimeError('Expected Materials Setting dialog not found')
