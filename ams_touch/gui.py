@@ -96,3 +96,37 @@ def require_material_only(client,main_id,material_id):
     w=children[0]
     if w['id']!=material_id or w['parent']!=main_id or w['title']!='Materials Setting' or not w['focused']:
         raise GUIBlocked('Expected material dialog not focused; NOT committed')
+
+
+def retrieval_dialog(client,desktop,main_id):
+    main,children=layout(desktop)
+    if main['id']!=main_id or len(children)!=1: return None
+    w=children[0]
+    if w['focused'] and w['parent'] in (None,main_id) and exact_info(client,w): return w
+    return None
+
+def dismiss_retrieval(client,main_id):
+    desktop=client.desktop(); main,_=layout(desktop)
+    w=retrieval_dialog(client,desktop,main_id)
+    if w is None: raise GUIBlocked('Expected retrieval dialog no longer identifiable')
+    dismiss(client,desktop,main,w,'info')
+
+def wait_for_ready(client,main_id,stable_seconds=3.0,timeout=20.0):
+    # GUI stability is not proof of live printer idle or synchronization.
+    # Wait without clicking; only an exact transient after readback is retryable.
+    deadline=time.monotonic()+timeout; since=None; previous=None
+    while time.monotonic()<deadline:
+        desktop=client.desktop(); main,children=layout(desktop)
+        if main['id']!=main_id: raise GUIBlocked('Bambu Studio window changed')
+        if not children and main['focused']:
+            now=time.monotonic()
+            if desktop!=previous or since is None: since=now
+            if now-since>=stable_seconds:
+                verify_device(client,main_id)
+                if client.desktop()==desktop and time.monotonic()<deadline: return
+                since=None
+        else:
+            since=None
+        previous=desktop
+        time.sleep(.25)
+    raise GUIBlocked('Device tab did not settle after confirmation')

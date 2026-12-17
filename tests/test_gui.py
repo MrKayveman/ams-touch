@@ -60,3 +60,36 @@ class GUI(unittest.TestCase):
         self.client.desktop.return_value=desktop(root,m,self.about)
         with self.assertRaises(GUIBlocked): require_material_only(self.client,1,4)
         self.client.tool.assert_not_called()
+
+class Readiness(unittest.TestCase):
+    def setUp(self):
+        self.client=Mock(); self.clear=desktop(win(1,'Bambu Studio'))
+        self.blocked=desktop(win(1,'Bambu Studio',focused=False),win(2,'Confirm',1))
+        self.clock=0
+        for name,fn in [('monotonic',lambda:self.clock),('sleep',lambda n:setattr(self,'clock',self.clock+n))]:
+            p=patch('ams_touch.gui.time.'+name,side_effect=fn); p.start(); self.addCleanup(p.stop)
+    @patch('ams_touch.gui.verify_device')
+    def test_delayed_close_then_stable(self,verify):
+        from ams_touch.gui import wait_for_ready
+        self.client.desktop.side_effect=lambda:self.blocked if self.clock<2 else self.clear
+        wait_for_ready(self.client,1); self.assertGreaterEqual(self.clock,5); verify.assert_called_once_with(self.client,1)
+        self.client.tool.assert_not_called()
+    @patch('ams_touch.gui.verify_device')
+    def test_timeout_no_actions(self,verify):
+        from ams_touch.gui import wait_for_ready
+        self.client.desktop.return_value=self.blocked
+        with self.assertRaises(GUIBlocked): wait_for_ready(self.client,1,timeout=1)
+        verify.assert_not_called(); self.client.tool.assert_not_called()
+    def test_exact_retrieval_after_open(self):
+        from ams_touch.slots import wait_material
+        from ams_touch.gui import PrinterInfoPending
+        self.client.desktop.return_value=desktop(win(1,'Bambu Studio',focused=False),win(3,'Bambu Studio info'))
+        self.client.tree.return_value=tree(node(RETRIEVING),node('OK','push button'))
+        with self.assertRaises(PrinterInfoPending): wait_material(self.client,1)
+        self.client.tool.assert_not_called()
+    def test_unrelated_info_not_retryable(self):
+        from ams_touch.slots import wait_material
+        self.client.desktop.return_value=desktop(win(1,'Bambu Studio',focused=False),win(3,'Bambu Studio info'))
+        self.client.tree.return_value=tree(node('Other message'),node('OK','push button'))
+        with self.assertRaisesRegex(RuntimeError,'Expected Materials Setting'): wait_material(self.client,1)
+        self.client.tool.assert_not_called()

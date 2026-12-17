@@ -5,6 +5,7 @@ from ams_touch.assign import assign_slot, UnverifiedWrite
 class Assign(unittest.TestCase):
     def setUp(self):
         guard=patch('ams_touch.assign.require_material_only'); self.guard_mock=guard.start(); self.addCleanup(guard.stop)
+        ready=patch('ams_touch.assign.wait_for_ready'); self.ready_mock=ready.start(); self.addCleanup(ready.stop)
         self.client=Mock()
         self.white={'profile':'INLAND PLA White','color':'#FFFFFFFF'}
         self.offwhite={'profile':'INLAND PLA White','color':'#F0F0F0FF'}
@@ -98,3 +99,37 @@ class Assign(unittest.TestCase):
         op.side_effect=RuntimeError('Expected Materials Setting dialog not found')
         with self.assertRaises(RuntimeError): open_verification_slot(self.client,'A4')
         op.assert_called_once()
+
+    @patch('ams_touch.assign.dismiss_retrieval')
+    @patch('ams_touch.assign.select_color')
+    @patch('ams_touch.assign.click')
+    @patch('ams_touch.assign.buttons')
+    @patch('ams_touch.assign.wait_closed')
+    @patch('ams_touch.assign.close_readback')
+    @patch('ams_touch.assign.settings')
+    @patch('ams_touch.assign.open_slot')
+    def test_retrieval_retry_single_commit(self,op,settings,close,wait,buttons,click,color,dismiss):
+        from ams_touch.gui import PrinterInfoPending
+        op.side_effect=[(2,3,.98),PrinterInfoPending(),(2,4,.98)]
+        settings.side_effect=[(self.white,''),(self.white,''),(self.offwhite,''),(self.offwhite,'')]
+        buttons.return_value=[self.button]*3
+        result=assign_slot(self.client,'A1','INLAND','INLAND PLA White','#F0F0F0',self.confirm)
+        self.assertEqual(result['status'],'verified-readback'); click.assert_called_once(); dismiss.assert_called_once_with(self.client,2)
+        self.assertEqual(self.ready_mock.call_count,2); self.assertEqual(op.call_count,3)
+
+    @patch('ams_touch.assign.dismiss_retrieval')
+    @patch('ams_touch.assign.open_verification_slot')
+    def test_retrieval_retry_bounded(self,op,dismiss):
+        from ams_touch.gui import PrinterInfoPending
+        from ams_touch.assign import verify_after_commit
+        op.side_effect=PrinterInfoPending()
+        with self.assertRaises(PrinterInfoPending): verify_after_commit(self.client,2,'A1')
+        self.assertEqual(op.call_count,2); dismiss.assert_called_once()
+
+    @patch('ams_touch.assign.open_verification_slot')
+    def test_readiness_timeout_no_readback(self,op):
+        from ams_touch.gui import GUIBlocked
+        from ams_touch.assign import verify_after_commit
+        self.ready_mock.side_effect=GUIBlocked('timeout')
+        with self.assertRaises(GUIBlocked): verify_after_commit(self.client,2,'A1')
+        op.assert_not_called()

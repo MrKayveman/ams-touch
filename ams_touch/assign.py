@@ -9,7 +9,7 @@ import re
 import time
 from .slots import center, inside, focused, open_slot, close_readback, parse_settings, SlotDetectionUncertain
 from .vision import walk
-from .gui import require_material_only
+from .gui import require_material_only, wait_for_ready, dismiss_retrieval, PrinterInfoPending
 from .timing import timed
 
 class UnverifiedWrite(RuntimeError):
@@ -293,6 +293,17 @@ def open_verification_slot(client,slot,attempts=5):
             print(f'Verification detection unstable; retrying ({attempt+2}/{attempts})...',flush=True)
             time.sleep(.75*(attempt+1))
 
+def verify_after_commit(client,main,slot):
+    wait_for_ready(client,main)
+    try:
+        return open_verification_slot(client,slot)
+    except PrinterInfoPending:
+        # The slot-open action reached a known informational dialog, not a
+        # write. Dismiss that exact dialog and allow ONE read-only retry.
+        dismiss_retrieval(client,main)
+        wait_for_ready(client,main)
+        return open_verification_slot(client,slot)
+
 def assign_slot(client,slot,manufacturer,profile,color,confirm,overrides=None,expected=None,progress=None):
     if slot not in ('A1','A2','A3','A4') or not manufacturer or not profile or not (color=='auto' or re.fullmatch(r'#[0-9a-fA-F]{6}',color)):
         raise ValueError('Invalid slot, manufacturer, profile or RGB color')
@@ -341,9 +352,9 @@ def assign_slot(client,slot,manufacturer,profile,color,confirm,overrides=None,ex
                 click(client,material,point,settle=False)
             with timed("Wait for committed dialog to close"):
                 wait_closed(client,material)
-        notify('Reopening slot and verifying saved settings…',6,6)
+        notify('Waiting for printer synchronization and verifying saved settings…',6,6)
         with timed("Readback slot detection/open"):
-            _,wid,_=open_verification_slot(client,slot)
+            _,wid,_=verify_after_commit(client,main,slot)
         with timed("Readback settings check"):
             observed,_=settings(client,wid)
         if observed!=desired: raise RuntimeError(f'Readback mismatch: {observed}')
