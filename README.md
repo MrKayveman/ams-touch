@@ -191,3 +191,7 @@ There are no paid feature tiers.
 [![Donate with PayPal](https://img.shields.io/badge/Donate-PayPal-00457C?style=for-the-badge&logo=paypal)](https://www.paypal.com/donate/?hosted_button_id=MS4TB9SNYP3G4)
 
 Thank you for supporting independent open-source development!
+
+### Experimental print activity diagnostic (RC4 development)
+
+From the running development container, run `docker compose --env-file env.local exec -T ams-touch python -m ams_touch activity` with Bambu Studio on Device. The read-only diagnostic uses the SVG-derived active Pause/Stop/Resume geometry and colors, and does not click controls. `running` and `paused` indicate matched icon pairs; `busy` indicates an uncertain active-control candidate; `unknown` includes disabled or absent controls, preparation, unavailable desktop, and unsupported layouts. **Unknown is not idle.** The diagnostic does not enable automatic catalog refresh or startup readback. It requires real-world validation, including different DPI/themes and printer states. Geometry reference: [Bambu Studio v02.09.02.62 print control SVGs](https://github.com/bambulab/BambuStudio/tree/v02.09.02.62/resources/images).
