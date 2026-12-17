@@ -4,6 +4,7 @@ from ams_touch.assign import assign_slot, UnverifiedWrite
 
 class Assign(unittest.TestCase):
     def setUp(self):
+        guard=patch('ams_touch.assign.require_material_only'); self.guard_mock=guard.start(); self.addCleanup(guard.stop)
         self.client=Mock()
         self.white={'profile':'INLAND PLA White','color':'#FFFFFFFF'}
         self.offwhite={'profile':'INLAND PLA White','color':'#F0F0F0FF'}

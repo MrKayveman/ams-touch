@@ -11,6 +11,7 @@ import test_web
 
 class FirstRun(unittest.TestCase):
     def setUp(self):
+        guard=patch('ams_touch.web.preflight'); self.guard_mock=guard.start(); self.addCleanup(guard.stop)
         self.tmp=tempfile.TemporaryDirectory(); self.addCleanup(self.tmp.cleanup)
         self.factory=Mock(); self.state=WebState(self.tmp.name,self.factory)
         self.data={'last_sync':datetime.now(timezone.utc).isoformat(),'manufacturers':{'INLAND':['PLA White']}}

@@ -9,6 +9,7 @@ import re
 import time
 from .slots import center, inside, focused, open_slot, close_readback, parse_settings, SlotDetectionUncertain
 from .vision import walk
+from .gui import require_material_only
 from .timing import timed
 
 class UnverifiedWrite(RuntimeError):
@@ -331,6 +332,7 @@ def assign_slot(client,slot,manufacturer,profile,color,confirm,overrides=None,ex
         if settings(client,material)[0]!=desired: raise RuntimeError('Final verification failed; NOT committed')
     print(f'Verified pending settings: {desired}',flush=True)
     point=center(buttons(client,material,3)[1])
+    require_material_only(client,main,material)
     print(f'Committing to {slot} (single attempt)...',flush=True)
     try:
         notify('Committing once; waiting for Bambu Studio…',5,6)
