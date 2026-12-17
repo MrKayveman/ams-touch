@@ -89,7 +89,15 @@ docker compose --env-file env.local up -d --build
 docker compose --env-file env.local logs -f ams-touch
 ```
 
-This builds from source; no published registry image is required. If using Unraid, install with a local Docker build and the equivalent container settings (port 8080, persistent `/data`, environment variables, command `serve`, restart unless stopped). Keep credentials and appdata in persistent storage, not `/tmp`.
+This builds from source; no published registry image is required.
+
+**Optional: follow Bambu Studio's auto-start configuration.** On the same Docker host, substitute your actual Bambu Studio container name in:
+
+```sh
+sh scripts/compose-up.sh bambustudio
+```
+
+Use this instead of the ordinary Compose up command at installation and on subsequent rebuilds. It inspects the upstream Docker restart policy and, on Unraid, reads its Auto Start list when present. If the upstream is configured to start on boot, AMS-Touch uses the matching engine policy (or `unless-stopped` for Unraid Auto Start alone); otherwise it uses `no`. The helper does not edit Unraid's Auto Start toggle, guarantee service startup order, monitor later configuration changes, start Bambu Studio, or require Docker socket access inside AMS-Touch. For Unraid-managed installations without the helper, enable Auto Start for both containers and place Bambu Studio first in the Docker tab. A fresh AMS read still requires confirmation after startup. Plain Compose retains the existing `unless-stopped` default unless `AMS_RESTART_POLICY` is explicitly configured. If using Unraid, install with a local Docker build and the equivalent container settings (port 8080, persistent `/data`, environment variables, command `serve`, restart unless stopped). Keep credentials and appdata in persistent storage, not `/tmp`.
 
 Open `http://YOUR-LAN-IP:8080/` using the configured WebUI credentials (or access through a trusted HTTPS reverse proxy). **HTTP Basic credentials travel unencrypted on HTTP.** Prefer HTTPS, restrict access to trusted devices, and never expose either service directly to the internet.
 
@@ -98,7 +106,7 @@ Open `http://YOUR-LAN-IP:8080/` using the configured WebUI credentials (or acces
 **Before starting the initial setup or clicking Refresh filament catalog or Read AMS, verify that Bambu Studio is on its Device tab with the AMS visible and no dialogs open.** Do not leave the About window, settings dialogs, or other screens open. Keep the printer idle and do not interact with Bambu Studio during the operation.
 
 1. With the printer idle and Bambu Studio reserved on Device, the first-run setup screen requires **Refresh filament catalog**. Confirm the printer is idle and Bambu Studio is reserved, then start the scan. Read/assign operations remain blocked during setup. A successful refresh automatically reads all four AMS slots under the same GUI lock and idle confirmation. If catalog discovery fails, correct the upstream UI and retry. If only the AMS read fails, the saved catalog is retained and Read AMS can be used to retry. Existing valid catalogs skip setup.
-2. Verify all four displayed slots. On later visits or after a restart, click **Read AMS** and confirm if a fresh slot snapshot is needed. Manual WebUI catalog refresh also reads the four slots automatically.
+2. Verify all four displayed slots. After a restart, the last complete saved snapshot (if available) is displayed with its timestamp and explicitly marked unverified. Confirm the printer is idle and click **Read AMS** before editing any slot. A failed read retains the saved snapshot but does not unlock editing. No startup GUI interaction or automatic assignment occurs. Manual WebUI catalog refresh also reads the four slots automatically.
 3. Physically load the intended, printer/AMS-compatible filament. Tap a slot, choose manufacturer and profile, and review the suggested color or choose one yourself.
 4. On Review, confirm that the printer is idle, the filament matches, and the GUI is reserved. Apply once. Wait for verified readback. Never change an active or paused print's material settings.
 5. Select **Lite** and **Compact panel** on small touchscreens if desired. These preferences do not affect other browsers.
