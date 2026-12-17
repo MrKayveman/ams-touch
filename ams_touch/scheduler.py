@@ -7,7 +7,7 @@ from pathlib import Path
 from .catalog import scan, save_catalog
 from .operations import operation_lock, OperationBusy
 
-INTERVAL=timedelta(hours=24)
+INTERVAL=timedelta(minutes=30)
 APPROVAL_TTL=timedelta(seconds=60)
 
 def utcnow(): return datetime.now(timezone.utc)

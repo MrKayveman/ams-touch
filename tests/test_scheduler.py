@@ -24,8 +24,28 @@ class SchedulerTests(unittest.TestCase):
         with operation_lock(self.data): pass
         self.client.assert_not_called()
     def test_due_boundary(self):
-        self.cache(timedelta(hours=23)); self.assertFalse(status(self.catalog,self.now)['due'])
-        self.cache(timedelta(hours=24)); self.assertTrue(status(self.catalog,self.now)['due'])
+        self.cache(timedelta(minutes=29,seconds=59)); s=status(self.catalog,self.now)
+        self.assertFalse(s['due'])
+        self.assertEqual(s['next_sync'],(self.now+timedelta(seconds=1)).isoformat())
+        self.cache(timedelta(minutes=30)); s=status(self.catalog,self.now)
+        self.assertTrue(s['due']); self.assertEqual(s['next_sync'],self.now.isoformat())
+        self.assertTrue(status(self.catalog,self.now+timedelta(seconds=1))['due'])
+    def test_due_cached_catalog_never_starts_unapproved_scan(self):
+        old=self.cache(timedelta(minutes=30))
+        for age in (0,30,60):
+            self.assertEqual(tick(self.data,self.catalog,self.client,self.now+timedelta(minutes=age)),'awaiting-idle-confirmation')
+        self.client.assert_not_called(); self.assertEqual(json.loads(self.catalog.read_text()),old)
+    def test_current_catalog_does_not_prompt_or_scan(self):
+        self.cache(timedelta(minutes=1)); confirm=Mock(return_value=True)
+        self.assertEqual(approve(self.data,self.catalog,confirm,self.now),'not-due')
+        self.assertEqual(tick(self.data,self.catalog,self.client,self.now),'not-due')
+        confirm.assert_not_called(); self.client.assert_not_called()
+    def test_due_busy_then_unapproved(self):
+        self.cache(timedelta(minutes=30))
+        with operation_lock(self.data):
+            self.assertEqual(tick(self.data,self.catalog,self.client,self.now),'busy')
+        self.assertEqual(tick(self.data,self.catalog,self.client,self.now),'awaiting-idle-confirmation')
+        self.client.assert_not_called()
     def test_no_approval_no_gui(self):
         self.assertEqual(tick(self.data,self.catalog,self.client,self.now),'awaiting-idle-confirmation')
         self.client.assert_not_called()
@@ -40,6 +60,7 @@ class SchedulerTests(unittest.TestCase):
         self.assertEqual(tick(self.data,self.catalog,self.client,self.now),'refreshed')
         self.assertEqual(tick(self.data,self.catalog,self.client,self.now),'not-due')
         scan.assert_called_once()
+        self.assertEqual(status(self.catalog,self.now)['next_sync'],(self.now+timedelta(minutes=30)).isoformat())
     @patch('ams_touch.scheduler.scan',side_effect=RuntimeError('failure'))
     def test_failure_preserves_cache_and_consumes_approval(self,scan):
         old=self.cache(timedelta(days=2)); approve(self.data,self.catalog,lambda:True,self.now)
