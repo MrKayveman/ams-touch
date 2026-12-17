@@ -25,7 +25,8 @@ def main():
                 page.locator('#setupConfirm').check();page.locator('#setupRefresh').click()
                 page.evaluate("window.catalogAvailable=true;window.job={state:'running',action:'refresh',initial_setup:true,message:'Catalog refreshed. Reading A1...',step:1,total:4}")
                 page.wait_for_function("document.getElementById('setupHint').textContent.includes('Reading A1')")
-                assert page.locator('#setup').is_visible() and page.locator('#workarea').is_hidden()
+                assert page.locator('#loadingScreen').is_visible() and page.locator('#setup').is_hidden() and page.locator('#workarea').is_hidden()
+                assert 'Reading AMS' in page.locator('#loadingTitle').inner_text()
                 assert page.locator('#read').is_disabled() and page.locator('#setupRefresh').is_disabled()
                 if width==390:
                     page.evaluate("window.job={state:'error',action:'refresh',message:'Catalog saved, but AMS read failed. Tap Read AMS to retry.'}")
