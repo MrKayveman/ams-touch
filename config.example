@@ -10,6 +10,8 @@ PELORUS_TLS_VERIFY=false
 # PELORUS_CA_FILE=/certs/pelorus-ca.pem
 AMS_WEB_USER=admin
 AMS_WEB_PASSWORD=REPLACE_WITH_UNIQUE_12_PLUS_CHAR_PASSWORD
+# Minutes between catalog refresh due times (0 = manual only; default 30).
+AMS_CATALOG_REFRESH_MINUTES=30
 # Live-tested English X11 profile; disable if unsupported.
 AMS_KEEPALIVE=true
 AMS_TIMING=false

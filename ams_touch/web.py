@@ -16,7 +16,7 @@ from .assign import assign_slot, UnverifiedWrite
 from .catalog import scan, save_catalog
 from .colors import suggest, load_overrides, remember
 from .operations import operation_lock, OperationBusy
-from .scheduler import status
+from .scheduler import status, refresh_interval
 
 SLOTS=('A1','A2','A3','A4')
 
@@ -173,6 +173,7 @@ def handler_for(state, username, password):
     return Handler
 
 def serve(data_dir):
+    refresh_interval() # Validate cadence before accepting requests.
     username=os.environ.get('AMS_WEB_USER','admin'); password=os.environ.get('AMS_WEB_PASSWORD','')
     if not username or ':' in username or len(password)<12: raise ValueError('Set AMS_WEB_USER and AMS_WEB_PASSWORD (12+ characters)')
     state=WebState(data_dir)

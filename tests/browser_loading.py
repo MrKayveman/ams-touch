@@ -25,7 +25,7 @@ def main():
                 const add=document.head.appendChild.bind(document.head);document.head.appendChild=e=>e.tagName==='LINK'?e:add(e);
                 window.requests=[];window.posts=[];
                 window.respond=(url,status,body)=>{const i=window.requests.findIndex(x=>x.url===url);if(i<0)throw Error('No request '+url);const x=window.requests.splice(i,1)[0];x.status=status;x.readyState=4;x.responseText=JSON.stringify(body);x.onreadystatechange();};
-                window.due=false;window.snapshot=(job,rows=slots)=>({slots:rows,job,catalog:{last_sync:'2026-12-14T14:48:09Z',next_sync:'2026-12-14T15:18:09Z',due:window.due},csrf:'test'});
+                window.due=false;window.nextSync='2026-12-14T15:18:09Z';window.snapshot=(job,rows=slots)=>({slots:rows,job,catalog:{last_sync:'2026-12-14T14:48:09Z',next_sync:window.nextSync,due:window.due},csrf:'test'});
                 window.profiles=profiles;
                 window.XMLHttpRequest=class{open(m,u){this.url=u;this.method=m;}setRequestHeader(){}send(body){window.requests.push(this);if(this.method==='POST')window.posts.push(JSON.parse(body));}};
             }''', [slots, profiles, mode])
@@ -58,6 +58,12 @@ def main():
             page.evaluate('window.due=false')
             state({'state':'idle','message':'Ready'})
             expect(page.locator('#refresh')).to_have_text('Refresh catalog')
+            page.evaluate('window.nextSync=null')
+            state({'state':'idle','message':'Ready'})
+            expect(page.locator('#catalogStatus')).to_contain_text('manual refresh only')
+            expect(page.locator('#catalogStatus')).not_to_contain_text('Next due')
+            expect(page.locator('#refresh')).to_be_enabled()
+            assert page.evaluate('window.posts') == []
             # An already pending poll must not unlock the screen with stale idle state.
             page.wait_for_function("window.requests.some(x=>x.url==='/api/state')")
             page.locator('#read').click(); blocked('Reading AMS')
