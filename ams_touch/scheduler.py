@@ -1,5 +1,6 @@
 """Catalog cadence with explicit one-shot approval until idle telemetry exists."""
 import json
+import os
 import sys
 import time
 from datetime import datetime, timezone, timedelta
@@ -7,12 +8,24 @@ from pathlib import Path
 from .catalog import scan, save_catalog
 from .operations import operation_lock, OperationBusy
 
-INTERVAL=timedelta(minutes=30)
+DEFAULT_INTERVAL_MINUTES=30
+MAX_INTERVAL_MINUTES=525600
 APPROVAL_TTL=timedelta(seconds=60)
 
 def utcnow(): return datetime.now(timezone.utc)
 
+def refresh_interval():
+    """Read the configured due interval; zero disables recurring reminders."""
+    try:
+        minutes=int(os.environ.get('AMS_CATALOG_REFRESH_MINUTES',str(DEFAULT_INTERVAL_MINUTES)))
+        if not 0<=minutes<=MAX_INTERVAL_MINUTES:
+            raise ValueError()
+    except ValueError:
+        raise ValueError('AMS_CATALOG_REFRESH_MINUTES must be a whole number from 0 to 525600 (0 = manual only)') from None
+    return timedelta(minutes=minutes)
+
 def status(path,now=None):
+    interval=refresh_interval()
     now=now or utcnow()
     try:
         with open(path) as f: data=json.load(f)
@@ -25,7 +38,10 @@ def status(path,now=None):
             raise ValueError('invalid catalog')
     except (OSError,ValueError,TypeError,KeyError):
         return {'due':True,'last_sync':None,'next_sync':None}
-    return {'due':now>=last+INTERVAL,'last_sync':last.isoformat(),'next_sync':(last+INTERVAL).isoformat()}
+    if not interval:
+        return {'due':False,'last_sync':last.isoformat(),'next_sync':None}
+    next_sync=last+interval
+    return {'due':now>=next_sync,'last_sync':last.isoformat(),'next_sync':next_sync.isoformat()}
 
 def approve(data_dir,catalog_path,confirm,now=None):
     with operation_lock(data_dir):
@@ -59,6 +75,7 @@ def tick(data_dir,catalog_path,client_factory,now=None):
         return 'busy'
 
 def watch(data_dir,catalog_path,client_factory):
+    refresh_interval() # Fail before entering the loop on invalid configuration.
     previous=None
     while True:
         try:
