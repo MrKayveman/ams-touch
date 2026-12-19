@@ -7,13 +7,16 @@ import shlex
 from pathlib import Path
 import re
 import time
-from .slots import center, inside, focused, open_slot, close_readback, parse_settings, SlotDetectionUncertain
+from .slots import center, inside, focused, open_slot, close_readback, parse_settings, color_icon, SettingsUnreadable, SlotDetectionUncertain
 from .vision import walk
 from .gui import require_material_only, wait_for_ready, dismiss_retrieval, PrinterInfoPending
 from .timing import timed
 
 class UnverifiedWrite(RuntimeError):
     pass
+
+class PendingSettingsError(RuntimeError):
+    """The pending settings could not be verified; Confirm was not clicked."""
 
 def require_focus(client,wid):
     if not focused(client,wid): raise RuntimeError('Target dialog lost focus')
@@ -243,7 +246,7 @@ def select_color(client,main,material,color,text):
     if fast and os.environ.get('AMS_ALT_HEX','false').lower()=='true' and os.environ.get('AMS_ALT_SELECT','false').lower()!='true':
         raise ValueError('AMS_ALT_HEX requires AMS_ALT_SELECT=true')
     with timed('Picker open'):
-        refclick(client,material,icon(text,r'label "Color"\nlabel "\([^"]+\)"\n\[(e\d+)\] icon'))
+        refclick(client,material,color_icon(text))
         picker=wait_dialog(client,'Choose colour',material)
     alt_hex=fast and os.environ.get('AMS_ALT_HEX','false').lower()=='true'
     if alt_hex:
@@ -340,7 +343,14 @@ def assign_slot(client,slot,manufacturer,profile,color,confirm,overrides=None,ex
         select_color(client,main,material,color.upper(),text)
     notify('Verifying pending settings…',4,6)
     with timed("Pending settings verification"):
-        if settings(client,material)[0]!=desired: raise RuntimeError('Final verification failed; NOT committed')
+        try:
+            observed,_=settings(client,material)
+        except SettingsUnreadable:
+            print('Pending material fields unreadable; NOT committed',flush=True)
+            raise PendingSettingsError('Pending material fields unreadable; NOT committed') from None
+        if observed!=desired:
+            print(f'Pending settings mismatch: {observed}; expected {desired}; NOT committed',flush=True)
+            raise PendingSettingsError('Final verification failed; NOT committed')
     print(f'Verified pending settings: {desired}',flush=True)
     point=center(buttons(client,material,3)[1])
     require_material_only(client,main,material)

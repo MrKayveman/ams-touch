@@ -12,7 +12,7 @@ from pathlib import Path
 from .pelorus import Pelorus
 from .gui import preflight, GUIBlocked
 from .slots import read_slot
-from .assign import assign_slot, UnverifiedWrite
+from .assign import assign_slot, UnverifiedWrite, PendingSettingsError
 from .catalog import scan, save_catalog
 from .colors import suggest, load_overrides, remember
 from .operations import operation_lock, OperationBusy
@@ -128,6 +128,8 @@ class WebState:
             with self.guard: self.job={'state':'error','message':'Another AMS-Touch operation is running. Read again when idle.','action':action}; self.slots=[]
         except GUIBlocked:
             with self.guard: self.job={'state':'error','message':'Bambu Studio not ready. Close unexpected dialogs, open Device with AMS visible, confirm printer idle and retry.','action':action}; self.slots=[]
+        except PendingSettingsError:
+            with self.guard: self.job={'state':'error','message':'Pending filament or color did not verify. NOT committed. Inspect Bambu Studio, close the pending dialog without confirming, and read AMS again.','action':action}; self.slots=[]
         except UnverifiedWrite:
             with self.guard: self.job={'state':'error','message':'Write outcome unverified. Inspect Bambu Studio and read AMS again. Do not resend blindly.','action':action}; self.slots=[]
         except Exception:

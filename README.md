@@ -2,7 +2,7 @@
 
 A lightweight, touch-first control panel for changing filament profiles and colors on a Bambu Lab P1S with one original four-slot AMS. Reuse an old tablet, or use a richer dashboard on a modern computer.
 
-**v0.1.0-rc3 — early preview.** Unofficial community project; not affiliated with Bambu Lab or LinuxServer.io. Tested on one printer and deployment. Not a replacement for Bambu Studio.
+**v0.1.1 — early preview.** [Release downloads](https://github.com/MrKayveman/ams-touch/releases/tag/v0.1.1) · [Release notes](RELEASE-NOTES.md) · [Upgrade and rollback](DEPLOYMENT.md). Unofficial community project; not affiliated with Bambu Lab or LinuxServer.io. Tested on one printer and deployment. Not a replacement for Bambu Studio.
 
 ## Why AMS-Touch?
 
@@ -14,16 +14,18 @@ The goal is simple: make everyday filament changes more convenient, reuse hardwa
 
 ## Screenshots
 
+Existing RC3 screenshots (0.1.1 includes loading and recovery behavior). The source-only ZIP links to the public documentation images.
+
 ### Initial Setup
-![Initial Setup](screenshots/initial-setup.png)
+![Initial Setup](https://raw.githubusercontent.com/MrKayveman/ams-touch/main/screenshots/initial-setup.png)
 ### AMS Overview
-![AMS Overview](screenshots/main-interface.png)
+![AMS Overview](https://raw.githubusercontent.com/MrKayveman/ams-touch/main/screenshots/main-interface.png)
 
 ### Manufacturer Selection
-![Manufacturer Selection](screenshots/manufacturer-selection.png)
+![Manufacturer Selection](https://raw.githubusercontent.com/MrKayveman/ams-touch/main/screenshots/manufacturer-selection.png)
 
 ### Filament Profile Selection
-![Filament Profile Selection](screenshots/filament-selection.png)
+![Filament Profile Selection](https://raw.githubusercontent.com/MrKayveman/ams-touch/main/screenshots/filament-selection.png)
 
 ## Features
 
@@ -34,6 +36,9 @@ The goal is simple: make everyday filament changes more convenient, reuse hardwa
 - Lite and Enhanced presentation modes, plus an optional compact landscape layout; preferences are local to each browser.
 - Progress updates, shared operation lock, exact pending settings checks, one commit attempt and verified Bambu Studio readback.
 - Optional faster keyboard and accessibility scrollbar paths. No additional packages installed in Bambu Studio.
+- Guarded automatic Device-tab navigation and recognized dialog dismissal before confirmed WebUI operations.
+- Last-known AMS slot snapshot restored read-only after restart, configurable catalog due interval, and optional same-host auto-start policy helper.
+- Read-only experimental printer-activity diagnostic. Operator idle confirmation remains required.
 
 ## How it works
 
@@ -63,11 +68,11 @@ Install [LinuxServer Bambu Studio](https://docs.linuxserver.io/images/docker-bam
 
 Use the normal HTTPS port (3001 by default) and keep the container running. Once the container is running, open the Bambu Studio WebUI, install the Bambu Network plug-in when prompted, and sign in to your Bambu Lab account. Connect your printer to Bambu Studio and verify that it is accessible before proceeding. These steps are required for AMS-Touch to work with this configuration.
 
-**Required: Bambu Studio must be open on the Device tab, with the printer connected, the AMS visible, and all dialogs closed before using AMS-Touch.** Leaving another tab or a dialog (including the About Bambu Studio window) open can cause catalog discovery, AMS reads, or filament assignments to fail. Keep Bambu Studio on Device and dedicate its GUI to AMS-Touch throughout each operation. **Do not expose Pelorus publicly: it can control the graphical session and run commands.**
+**Required: Bambu Studio must be running, connected to the intended printer, and reserved for AMS-Touch throughout each operation.** AMS-Touch attempts to close recognized blocking dialogs (About, known retrieval information, and Materials Setting via its non-committing Close control), then navigates to Device when needed and verifies the AMS. Unknown dialogs, ambiguous navigation, and unavailable AMS stop the operation. Closing known dialogs may discard unsaved edits; finish or discard them before reserving the GUI. If recognition fails, close dialogs manually and select Device. **Do not expose Pelorus publicly: it can control the graphical session and run commands.**
 
 ### 2. Configure AMS-Touch
 
-Extract the source or clone the repository. Run from the project directory on the Docker host:
+Download the v0.1.1 source ZIP from [GitHub Releases](https://github.com/MrKayveman/ams-touch/releases/tag/v0.1.1) and extract it, or clone the repository at tag `v0.1.1`. For upgrades, preserve your existing configuration and data using [DEPLOYMENT.md](DEPLOYMENT.md). For a new installation, run from the extracted project directory on the Docker host:
 
 ```sh
 mkdir -p data
@@ -105,9 +110,9 @@ Open `http://YOUR-LAN-IP:8080/` using the configured WebUI credentials (or acces
 
 ### 4. Use the panel
 
-**Before starting the initial setup or clicking Refresh filament catalog or Read AMS, verify that Bambu Studio is on its Device tab with the AMS visible and no dialogs open.** Do not leave the About window, settings dialogs, or other screens open. Keep the printer idle and do not interact with Bambu Studio during the operation.
+**Before starting setup, refreshing the catalog, reading AMS, or applying settings, confirm that the printer is idle (not printing or paused) and that Bambu Studio is reserved for AMS-Touch.** Check the inline idle/reserved-GUI acknowledgement next to Read AMS and Refresh catalog before each operation; it clears when the request starts. Assignments keep their separate review acknowledgement. Automatic navigation is available for recognized English toolbar layouts; the WebUI attempts Device navigation only before an operation and waits for verified AMS visibility. If readiness cannot be verified, the operation stops. The CLI diagnostics and manual CLI commands still require Device to be selected manually.
 
-1. With the printer idle and Bambu Studio reserved on Device, the first-run setup screen requires **Refresh filament catalog**. Confirm the printer is idle and Bambu Studio is reserved, then start the scan. Read/assign operations remain blocked during setup. A successful refresh automatically reads all four AMS slots under the same GUI lock and idle confirmation. If catalog discovery fails, correct the upstream UI and retry. If only the AMS read fails, the saved catalog is retained and Read AMS can be used to retry. Existing valid catalogs skip setup.
+1. With the printer idle and Bambu Studio reserved, the first-run setup screen requires **Refresh filament catalog**. Confirm the printer is idle and Bambu Studio is reserved, then start the scan. Read/assign operations remain blocked during setup. A successful refresh automatically reads all four AMS slots under the same GUI lock and idle confirmation. If catalog discovery fails, correct the upstream UI and retry. If only the AMS read fails, the saved catalog is retained and Read AMS can be used to retry. Existing valid catalogs skip setup.
 2. Verify all four displayed slots. After a restart, the last complete saved snapshot (if available) is displayed with its timestamp and explicitly marked unverified. Confirm the printer is idle and click **Read AMS** before editing any slot. A failed read retains the saved snapshot but does not unlock editing. No startup GUI interaction or automatic assignment occurs. Manual WebUI catalog refresh also reads the four slots automatically.
 3. Physically load the intended, printer/AMS-compatible filament. Tap a slot, choose manufacturer and profile, and review the suggested color or choose one yourself.
 4. On Review, confirm that the printer is idle, the filament matches, and the GUI is reserved. Apply once. Wait for verified readback. Never change an active or paused print's material settings.
@@ -115,7 +120,7 @@ Open `http://YOUR-LAN-IP:8080/` using the configured WebUI credentials (or acces
 
 ## Safety and limitations
 
-- Printer idle and material compatibility are confirmed by the operator; the application does **not** independently detect them or prevent selecting all incompatible materials. Never use unattended.
+- Printer idle and material compatibility must be confirmed by the operator; the experimental activity diagnostic does **not** independently authorize operations or prevent selecting all incompatible materials. Never use unattended.
 - Readback is Bambu Studio's reported configuration, not independent hardware telemetry. A commit can succeed even if readback fails. If unverified or aborted, inspect Bambu Studio, resolve any dialog, read the AMS again and verify the physical spool. Do not blindly resend a write.
 - Catalog discovery relies on the upstream UI and is not guaranteed exhaustive. The catalog is marked due after the configured `AMS_CATALOG_REFRESH_MINUTES` interval from its last successful synchronization; the WebUI shows the last sync and next due time (or manual-only mode). Refresh remains manual until reliable live printer-idle detection is implemented. Do not refresh while printing or paused, and do not start a print during a scan. A due timestamp never authorizes GUI interaction by itself. The last valid catalog is retained if a scan fails.
 - The shared lock covers current AMS-Touch operations using the same local data directory; it cannot lock out manual Bambu Studio interaction or old builds. Never remove the lock file while any instance is active.
@@ -133,7 +138,7 @@ docker compose --env-file env.local logs --tail 100 ams-touch
 
 ## Roadmap
 
-See [ROADMAP.md](ROADMAP.md). Initial scope is single-AMS manual operation; automatic printer state detection, automatic refresh, filament cloning, RGBA, wider printer support and registry/Unraid distribution are planned.
+See [ROADMAP.md](ROADMAP.md). Initial scope is single-AMS manual operation; automatic idle-only catalog refresh ([#2](https://github.com/MrKayveman/ams-touch/issues/2)), AMS humidity percentage ([#14](https://github.com/MrKayveman/ams-touch/issues/14)), favorite filament profiles ([#15](https://github.com/MrKayveman/ams-touch/issues/15)), filament cloning, RGBA, wider printer support and registry/Unraid distribution are planned.
 
 ## Development
 
@@ -143,9 +148,10 @@ python -m unittest discover -s tests -p 'test_*.py'
 node tests/test_search.js
 node tests/test_mode.js
 node tests/test_navigation.js
+node tests/test_idle_confirm.js
 ```
 
-Optional browser tests use Playwright and Chromium with mock API responses (`python tests/browser_display.py`). They do not contact the printer. Contributions and reproducible bug reports are welcome once published. Remove credentials, printer identifiers and private profile data from any logs or screenshots you share.
+Optional browser tests use Playwright and Chromium with mock API responses (`python tests/browser_display.py`). They do not contact the printer. Contributions and reproducible bug reports are welcome. Remove credentials, printer identifiers and private profile data from any logs or screenshots you share.
 
 ## Development and AI Disclosure
 
@@ -194,6 +200,6 @@ There are no paid feature tiers.
 
 Thank you for supporting independent open-source development!
 
-### Experimental print activity diagnostic (RC4 development)
+### Experimental print activity diagnostic
 
-From the running development container, run `docker compose --env-file env.local exec -T ams-touch python -m ams_touch activity` with Bambu Studio on Device. The read-only diagnostic uses the SVG-derived active Pause/Stop/Resume geometry and colors, and does not click controls. `running` and `paused` indicate matched icon pairs; `busy` indicates an uncertain active-control candidate; `unknown` includes disabled or absent controls, preparation, unavailable desktop, and unsupported layouts. **Unknown is not idle.** The diagnostic does not enable automatic catalog refresh or startup readback. It requires real-world validation, including different DPI/themes and printer states. Geometry reference: [Bambu Studio v02.09.02.62 print control SVGs](https://github.com/bambulab/BambuStudio/tree/v02.09.02.62/resources/images).
+From the running 0.1.1 container, run `docker compose --env-file env.local exec -T ams-touch python -m ams_touch activity` with Bambu Studio on Device. The read-only diagnostic uses the SVG-derived active Pause/Stop/Resume geometry and colors, and does not click controls. `running` and `paused` indicate matched icon pairs; `busy` indicates an uncertain active-control candidate; `unknown` includes disabled or absent controls, preparation, unavailable desktop, and unsupported layouts. **Unknown is not idle.** The diagnostic also attempts OCR of the current and target nozzle temperatures in the known wide Device layout. Active Pause/Stop and current temperature above 200°C give high confidence of printing; the icon pair remains active evidence at lower or unreadable temperatures. Heat alone means busy/uncertain, never idle. The diagnostic does not enable automatic catalog refresh or startup readback. See [ACTIVITY-TEST.md](ACTIVITY-TEST.md) for test instructions. It requires real-world validation, including different DPI/themes and printer states. Geometry reference: [Bambu Studio v02.09.02.62 print control SVGs](https://github.com/bambulab/BambuStudio/tree/v02.09.02.62/resources/images).

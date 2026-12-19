@@ -1,0 +1,42 @@
+const fs=require('fs'),vm=require('vm'),assert=require('assert');
+class Element {
+ constructor(tag='div'){this.tagName=tag;this.children=[];this.style={};this.attributes={};this.value='';this.checked=false;this.hidden=false;this.disabled=false;this._text='';}
+ set textContent(v){this._text=v;this.children=[];}
+ get textContent(){return this._text+this.children.map(x=>x.textContent).join('');}
+ appendChild(e){this.children.push(e);return e;}
+ setAttribute(k,v){this.attributes[k]=v;}
+ getElementsByTagName(t){return this.children.filter(x=>x.tagName===t);}
+ scrollIntoView(){}
+}
+const html=fs.readFileSync('ams_touch/static/index.html','utf8');
+const src=fs.readFileSync('ams_touch/static/app.js','utf8');
+for(const action of ['read','refresh']){
+ const elements={};
+ for(const m of html.matchAll(/<([a-z]+)[^>]*\bid="([^"]+)"[^>]*>/g)){
+  elements[m[2]]=new Element(m[1]);elements[m[2]].hidden=/\bhidden\b/.test(m[0]);
+ }
+ const $=id=>elements[id],posts=[];
+ class XHR{
+  open(m,u){this.method=m;this.url=u;} setRequestHeader(){}
+  send(body){
+   const data=this.url==='/api/catalog'?[{manufacturer:'Bambu Lab',profile:'Bambu PLA Basic',color:'#000000'}]:
+    this.url==='/api/state'?{slots:[],job:{state:'idle',message:'Ready'},catalog:{last_sync:'2026-01-01T00:00:00Z'},csrf:'test'}:{accepted:true};
+   if(this.method==='POST')posts.push(JSON.parse(body));
+   this.status=this.method==='POST'?202:200;this.responseText=JSON.stringify(data);
+   this.readyState=4;this.onreadystatechange();
+  }
+ }
+ vm.runInNewContext(src,{document:{getElementById:$,createElement:t=>new Element(t)},
+  window:{innerWidth:800,confirm:()=>{throw Error('Read/refresh must not open native confirmation');}},
+  XMLHttpRequest:XHR,setTimeout:()=>{},console});
+ assert.equal($('idleConfirmLabel').hidden,false);
+ assert.equal($('read').disabled,true);assert.equal($('refresh').disabled,true);
+ $(action).onclick();assert.equal(posts.length,0);
+ $('idleConfirm').checked=true;$('idleConfirm').onchange();
+ assert.equal($('read').disabled,false);assert.equal($('refresh').disabled,false);
+ $(action).onclick();assert.deepEqual(posts,[{action,confirmed:true}]);
+ assert.equal($('idleConfirm').checked,false);
+ assert.equal($(action).disabled,true);
+ $(action).onclick();assert.equal(posts.length,1);
+}
+console.log('Inline acknowledgement: no popup, one-shot read/refresh, guard and reset passed');

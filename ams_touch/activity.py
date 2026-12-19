@@ -2,6 +2,7 @@
 import base64
 import cv2
 import numpy as np
+from .nozzle import corroborate, read_nozzle
 
 # BambuStudio v02.09.02.62 resources/images/print_control_{pause,stop,resume}.svg
 # Active colors and normalized shape proportions. Hover variants use the same
@@ -57,11 +58,15 @@ def inspect(client):
     """Read only: require a clear focused Device view, then inspect screenshot."""
     from .vision import detect
     try:
-        before,_,_=detect(client)
+        before,_,slots=detect(client)
         encoded=client.tool('screenshot')['image']
         if encoded.startswith('data:'): encoded=encoded.split(',',1)[1]
         image=cv2.imdecode(np.frombuffer(base64.b64decode(encoded),np.uint8),cv2.IMREAD_COLOR)
-        if client.desktop()!=before: return {'state':'unknown','reason':'Desktop changed'}
-        return classify(image)
+        if client.desktop()!=before: return corroborate({'state':'unknown','reason':'Desktop changed'},None)
+        # Layout validation uses the already recognized first AMS edit icon.
+        ox,oy,dw,dh=before['outputs'][0]['rect']
+        a1=slots['A1']
+        anchor=((a1['x']-ox)/dw,(a1['y']-oy)/dh)
+        return corroborate(classify(image),read_nozzle(image,anchor))
     except Exception:
-        return {'state':'unknown','reason':'Device view unavailable or uncertain'}
+        return corroborate({'state':'unknown','reason':'Device view unavailable or uncertain'},None)

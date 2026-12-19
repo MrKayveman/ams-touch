@@ -1,6 +1,7 @@
 """Conservative GUI checks; never treat desktop readiness as printer-idle telemetry."""
 import time
 from .vision import detect, walk
+from .navigation import locate_device_tab
 
 ABOUT={'About Bambu Studio','About BambuStudio'}
 INFO='Bambu Studio info'
@@ -28,8 +29,46 @@ def exact_info(client,window):
 
 def known_dialog(client,window):
     if window['title'] in ABOUT: return 'about'
+    if window['title']=='Materials Setting': return 'material'
     if exact_info(client,window): return 'info'
     return None
+
+def material_close_point(t):
+    """Recognize only the non-committing Close control in Materials Setting."""
+    nodes=list(walk(t['tree'])); r=t['rect']
+    visible_labels={n.get('name') for n in nodes if n.get('role')=='label'
+                    and n.get('states',{}).get('showing')}
+    if not {'Filament','Color'}<=visible_labels:
+        raise GUIBlocked('Materials Setting fields not identifiable')
+    def enabled_inside(n):
+        st=n.get('states',{}); b=n.get('bounds',{})
+        return (st.get('enabled') and st.get('showing')
+                and all(k in b for k in ('x','y','w','h'))
+                and b['w']>0 and b['h']>0
+                and r['x']<=b['x'] and r['y']<=b['y']
+                and b['x']+b['w']<=r['x']+r['w']
+                and b['y']+b['h']<=r['y']+r['h'])
+    def point(n):
+        b=n['bounds']; return [b['x']+b['w']//2,b['y']+b['h']//2]
+    # Some accessibility implementations expose the button by name. If a
+    # named Close is present but disabled or ambiguous, do not guess.
+    close=[n for n in nodes if n.get('role') in ('push button','button') and n.get('name')=='Close']
+    if close:
+        if len(close)==1 and enabled_inside(close[0]): return point(close[0])
+        raise GUIBlocked('Materials Setting Close control unavailable')
+    # Bambu Studio's custom buttons are usually exposed as unnamed panels.
+    # Reuse the live-tested readback geometry: Reset | Confirm | Close.
+    panels=[]
+    for n in nodes:
+        if n.get('role')!='panel' or n.get('name') or n.get('children') or not enabled_inside(n): continue
+        b=n['bounds']
+        if b['y']>=r['y']+r['h']-65 and 70<=b['w']<=150 and 18<=b['h']<=45:
+            panels.append(n)
+    panels.sort(key=lambda n:n['bounds']['x'])
+    if (len(panels)!=3 or len({n['bounds']['y'] for n in panels})!=1
+            or any(a['bounds']['x']+a['bounds']['w']>b['bounds']['x'] for a,b in zip(panels,panels[1:]))):
+        raise GUIBlocked('Materials Setting Close control ambiguous')
+    return point(panels[-1])
 
 def dismiss(client,desktop,main,window,kind):
     # Use only a uniquely named, enabled, visible accessible button. No blind Escape,
@@ -38,8 +77,9 @@ def dismiss(client,desktop,main,window,kind):
         raise GUIBlocked('Blocking dialog is not a focused direct child')
     t=client.tree(window['id']); r=t['rect']
     names={'Close','OK'} if kind=='about' else {'OK'}
-    candidates=[]
-    for n in walk(t['tree']):
+    # Never search for OK/Confirm in Materials Setting; only its Close.
+    candidates=[material_close_point(t)] if kind=='material' else []
+    for n in (() if kind=='material' else walk(t['tree'])):
         if n.get('role') not in ('push button','button') or n.get('name') not in names: continue
         st=n.get('states',{}); b=n.get('bounds',{})
         if not(st.get('enabled') and st.get('showing')): continue
@@ -74,7 +114,7 @@ def preflight(client):
         desktop=client.desktop(); main,children=layout(desktop)
         if not children:
             if not main['focused']: raise GUIBlocked('Focus Bambu Studio Device tab')
-            verify_device(client,main['id']); return
+            ensure_device(client,desktop,main['id']); return
         known=[(w,known_dialog(client,w)) for w in children]
         if any(kind is None or (w['parent']!=main['id'] and not (kind=='info' and w['parent'] is None)) for w,kind in known):
             raise GUIBlocked('Unknown blocking dialog; close it manually')
@@ -88,6 +128,41 @@ def verify_device(client,main_id):
     except Exception as exc: raise GUIBlocked('Device tab or AMS not ready') from exc
     if wid!=main_id or any(slots.get(s,{}).get('similarity',0)<.90 for s in ('A1','A2','A3','A4')):
         raise GUIBlocked('Device tab or AMS not ready')
+
+def ensure_device(client,desktop,main_id,timeout=15.0):
+    """Initial preflight only; never navigate during assignment/readback."""
+    try:
+        verify_device(client,main_id)
+        return
+    except GUIBlocked:
+        pass
+    if client.desktop()!=desktop:
+        raise GUIBlocked('Desktop changed before Device navigation')
+    point=locate_device_tab(client,desktop,main_id)
+    if point is None:
+        raise GUIBlocked('Device tab or AMS not ready; navigation not identifiable')
+    if client.desktop()!=desktop:
+        raise GUIBlocked('Desktop changed before Device navigation')
+    print('GUI preflight: switching to Device tab',flush=True)
+    # Exactly one click; never retry a click after a transport failure.
+    client.tool('click',at=point)
+    deadline=time.monotonic()+timeout
+    while time.monotonic()<deadline:
+        current=client.desktop(); main,children=layout(current)
+        if main['id']!=main_id or not main['focused'] or children:
+            raise GUIBlocked('Bambu Studio focus or dialogs changed during Device navigation')
+        try:
+            verify_device(client,main_id)
+        except GUIBlocked:
+            time.sleep(.5)
+            continue
+        if client.desktop()!=current:
+            raise GUIBlocked('Desktop changed after Device navigation')
+        if time.monotonic()<deadline:
+            print('GUI preflight: Device tab and AMS verified',flush=True)
+            return
+    raise GUIBlocked('Device tab or AMS did not become ready after navigation')
+
 
 def require_material_only(client,main_id,material_id):
     main,children=layout(client.desktop())

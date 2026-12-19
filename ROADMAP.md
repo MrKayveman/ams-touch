@@ -6,8 +6,10 @@
 - Source build, documentation, known limits and test suite.
 
 ## Next
-- Reliable printer-state detection and fail-closed edit protection.
-- Automatic AMS refresh, idle-gated catalog synchronization, reconnection.
+- Reliable printer-state detection and fail-closed edit protection; retire the manual confirmation prompt only when positive idle and GUI reservation can be verified.
+- Automatic AMS refresh, idle-gated catalog synchronization, reconnection. The configurable 30-minute catalog due interval is implemented in 0.1.1; unattended idle-only catalog scans remain open ([#2](https://github.com/MrKayveman/ams-touch/issues/2)).
+- Display the actual AMS relative humidity percentage, with stale/unavailable handling ([#14](https://github.com/MrKayveman/ams-touch/issues/14)).
+- User-selectable favorites for frequently used filament profiles ([#15](https://github.com/MrKayveman/ams-touch/issues/15)).
 - Clone existing filament profiles before implementing creation from scratch; preserve tuning, change name, color and cost, leave original intact, verify synchronization and refresh catalog.
 - RGBA/translucent color editing and rendering.
 - More devices, languages, configurations and accessibility testing.

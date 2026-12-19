@@ -41,3 +41,11 @@ body.layout-compact{height:100vh;min-height:0;display:flex;flex-direction:column
 .loadingCard{max-width:520px;margin:12vh auto 0;padding:24px 18px;border:1px solid #3b4c58;border-radius:12px;background:#1c2730}
 .loadingCard .brand{margin-bottom:18px}.loadingCard h2{font-size:22px;margin:0 0 10px}.loadingCard p{margin:8px 0;overflow-wrap:break-word}.loadingCard #loadingStage{color:#a9bac6;font-size:14px}.loadingCard button{margin:12px 0 0}
 @media(max-height:420px){.loadingCard{margin:0 auto;padding:12px}}
+
+/* Non-modal acknowledgement for each read or catalog refresh. */
+.idleConfirm{display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:3px 6px;font-size:13px;line-height:1.3;vertical-align:middle;color:inherit}
+.idleConfirm input{width:23px;height:23px;margin:0;flex:none}
+.toolbar{flex-wrap:wrap;align-items:center}
+.layout-compact .commandbar{flex-wrap:wrap}
+.layout-compact .toolbar{flex:0 1 auto;flex-wrap:wrap;align-items:center}
+.layout-compact .idleConfirm{max-width:320px;font-size:12px}

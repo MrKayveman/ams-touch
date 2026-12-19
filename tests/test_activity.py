@@ -28,3 +28,33 @@ class Activity(unittest.TestCase):
     def test_unrelated_toolbar_ignored(self):
         im=self.screen(); im[20:40,500:520]=(27,27,208)
         self.assertEqual(classify(im)['state'],'unknown')
+
+    def test_inspect_corroborates_and_never_clicks(self):
+        image=self.screen()
+        desktop={'outputs':[{'rect':[0,0,2048,1091]}]}
+        client=Mock()
+        client.desktop.return_value=desktop
+        client.tool.return_value={'image':'AA=='}
+        with patch('ams_touch.vision.detect',return_value=(desktop,1,{'A1':{'x':1580,'y':544}})), \
+             patch('ams_touch.activity.cv2.imdecode',return_value=image,create=True), \
+             patch('ams_touch.activity.cv2.IMREAD_COLOR',1,create=True), \
+             patch('ams_touch.activity.classify',return_value={'state':'running','reason':'controls'}), \
+             patch('ams_touch.activity.read_nozzle',return_value=(229,230)) as ocr:
+            result=inspect(client)
+        self.assertEqual((result['state'],result['confidence']),('running','high'))
+        client.tool.assert_called_once_with('screenshot')
+        self.assertAlmostEqual(ocr.call_args.args[1][0],1580/2048)
+        self.assertAlmostEqual(ocr.call_args.args[1][1],544/1091)
+
+    def test_inspect_changed_desktop_skips_ocr(self):
+        image=self.screen(); before={'outputs':[{'rect':[0,0,2048,1091]}]}
+        client=Mock(); client.desktop.return_value={'changed':True}
+        client.tool.return_value={'image':'AA=='}
+        with patch('ams_touch.vision.detect',return_value=(before,1,{'A1':{'x':1580,'y':544}})), \
+             patch('ams_touch.activity.cv2.imdecode',return_value=image,create=True), \
+             patch('ams_touch.activity.cv2.IMREAD_COLOR',1,create=True), \
+             patch('ams_touch.activity.read_nozzle') as ocr:
+            result=inspect(client)
+        self.assertEqual(result['state'],'unknown')
+        self.assertIsNone(result['nozzle_current_c'])
+        ocr.assert_not_called()
