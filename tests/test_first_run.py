@@ -11,6 +11,7 @@ import test_web
 
 class FirstRun(unittest.TestCase):
     def setUp(self):
+        guard=patch('ams_touch.web.preflight'); self.guard_mock=guard.start(); self.addCleanup(guard.stop)
         self.tmp=tempfile.TemporaryDirectory(); self.addCleanup(self.tmp.cleanup)
         self.factory=Mock(); self.state=WebState(self.tmp.name,self.factory)
         self.data={'last_sync':datetime.now(timezone.utc).isoformat(),'manufacturers':{'INLAND':['PLA White']}}
@@ -94,10 +95,13 @@ class FirstRun(unittest.TestCase):
         self.assertEqual(self.wait()['job']['state'],'done')
         self.factory.assert_called_once()
 
+    @patch.dict('os.environ', {'AMS_CATALOG_REFRESH_MINUTES':'0'})
     @patch('ams_touch.web.scan')
     @patch('ams_touch.web.read_slot')
     def test_existing_catalog_manual_refresh_also_pulls_slots(self,read,scan):
         save_catalog(self.state.catalog,self.data)
+        self.assertFalse(self.state.snapshot()['catalog']['due'])
+        self.assertIsNone(self.state.snapshot()['catalog']['next_sync'])
         scan.return_value=self.data
         read.side_effect=lambda c,s:{'slot':s,'profile':'PLA White','color':'#FFFFFFFF'}
         self.state.start({'action':'refresh','confirmed':True}); result=self.wait()

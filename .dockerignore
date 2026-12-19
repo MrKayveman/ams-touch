@@ -11,3 +11,9 @@ __pycache__
 *.pyc
 tests
 .venv
+
+# Source bundles and local backups are not build inputs.
+*.zip
+*.tar.gz
+inputs/
+.codex/

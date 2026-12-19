@@ -1,0 +1,207 @@
+"""Conservative GUI checks; never treat desktop readiness as printer-idle telemetry."""
+import time
+from .vision import detect, walk
+from .navigation import locate_device_tab
+
+ABOUT={'About Bambu Studio','About BambuStudio'}
+INFO='Bambu Studio info'
+RETRIEVING='Retrieving printer information, please try again later.'
+
+class GUIBlocked(RuntimeError):
+    pass
+
+class PrinterInfoPending(RuntimeError):
+    """Exact known informational dialog appeared after opening a slot."""
+
+def layout(desktop):
+    windows=[w for w in desktop['windows'] if w['mapped'] and w['app_id']=='BambuStudio']
+    roots=[w for w in windows if w['parent'] is None and w['title'] not in ABOUT|{INFO,'Materials Setting'}]
+    if len(roots)!=1 or len(desktop['outputs'])!=1 or roots[0]['title'] in ABOUT|{INFO,'Materials Setting'}:
+        raise GUIBlocked('Expected one Bambu Studio main window and one display')
+    main=roots[0]
+    children=[w for w in windows if w['id']!=main['id']]
+    return main,children
+
+def exact_info(client,window):
+    if window['title']!=INFO: return False
+    nodes=list(walk(client.tree(window['id'])['tree']))
+    return any(n.get('name')==RETRIEVING and n.get('states',{}).get('showing') for n in nodes)
+
+def known_dialog(client,window):
+    if window['title'] in ABOUT: return 'about'
+    if window['title']=='Materials Setting': return 'material'
+    if exact_info(client,window): return 'info'
+    return None
+
+def material_close_point(t):
+    """Recognize only the non-committing Close control in Materials Setting."""
+    nodes=list(walk(t['tree'])); r=t['rect']
+    visible_labels={n.get('name') for n in nodes if n.get('role')=='label'
+                    and n.get('states',{}).get('showing')}
+    if not {'Filament','Color'}<=visible_labels:
+        raise GUIBlocked('Materials Setting fields not identifiable')
+    def enabled_inside(n):
+        st=n.get('states',{}); b=n.get('bounds',{})
+        return (st.get('enabled') and st.get('showing')
+                and all(k in b for k in ('x','y','w','h'))
+                and b['w']>0 and b['h']>0
+                and r['x']<=b['x'] and r['y']<=b['y']
+                and b['x']+b['w']<=r['x']+r['w']
+                and b['y']+b['h']<=r['y']+r['h'])
+    def point(n):
+        b=n['bounds']; return [b['x']+b['w']//2,b['y']+b['h']//2]
+    # Some accessibility implementations expose the button by name. If a
+    # named Close is present but disabled or ambiguous, do not guess.
+    close=[n for n in nodes if n.get('role') in ('push button','button') and n.get('name')=='Close']
+    if close:
+        if len(close)==1 and enabled_inside(close[0]): return point(close[0])
+        raise GUIBlocked('Materials Setting Close control unavailable')
+    # Bambu Studio's custom buttons are usually exposed as unnamed panels.
+    # Reuse the live-tested readback geometry: Reset | Confirm | Close.
+    panels=[]
+    for n in nodes:
+        if n.get('role')!='panel' or n.get('name') or n.get('children') or not enabled_inside(n): continue
+        b=n['bounds']
+        if b['y']>=r['y']+r['h']-65 and 70<=b['w']<=150 and 18<=b['h']<=45:
+            panels.append(n)
+    panels.sort(key=lambda n:n['bounds']['x'])
+    if (len(panels)!=3 or len({n['bounds']['y'] for n in panels})!=1
+            or any(a['bounds']['x']+a['bounds']['w']>b['bounds']['x'] for a,b in zip(panels,panels[1:]))):
+        raise GUIBlocked('Materials Setting Close control ambiguous')
+    return point(panels[-1])
+
+def dismiss(client,desktop,main,window,kind):
+    # Use only a uniquely named, enabled, visible accessible button. No blind Escape,
+    # titlebar clicks or generic confirmation. Refuse if the desktop changes.
+    if (window['parent']!=main['id'] and not (kind=='info' and window['parent'] is None)) or not window['focused']:
+        raise GUIBlocked('Blocking dialog is not a focused direct child')
+    t=client.tree(window['id']); r=t['rect']
+    names={'Close','OK'} if kind=='about' else {'OK'}
+    # Never search for OK/Confirm in Materials Setting; only its Close.
+    candidates=[material_close_point(t)] if kind=='material' else []
+    for n in (() if kind=='material' else walk(t['tree'])):
+        if n.get('role') not in ('push button','button') or n.get('name') not in names: continue
+        st=n.get('states',{}); b=n.get('bounds',{})
+        if not(st.get('enabled') and st.get('showing')): continue
+        if not all(k in b for k in ('x','y','w','h')) or b['w']<=0 or b['h']<=0: continue
+        if not(r['x']<=b['x'] and r['y']<=b['y'] and b['x']+b['w']<=r['x']+r['w'] and b['y']+b['h']<=r['y']+r['h']): continue
+        candidates.append([b['x']+b['w']//2,b['y']+b['h']//2])
+    if len(candidates)>1 or (kind=='info' and (len(candidates)!=1 or not any(n.get('name')==RETRIEVING and n.get('states',{}).get('showing') for n in walk(t['tree'])))):
+        raise GUIBlocked('Cannot identify a safe dismissal control')
+    if client.desktop()!=desktop: raise GUIBlocked('Desktop changed before dismissal')
+    if candidates:
+        client.tool('click',at=candidates[0])
+    elif kind=='about' and window['title'] in ABOUT:
+        # Upstream About has no normal Close button. Send a window-manager close
+        # only to the focused, exactly named X11 window, never the main window.
+        command=("set -eu; target=$(xdotool getwindowfocus); "
+                 "title=$(xdotool getwindowname \"$target\"); "
+                 "case \"$title\" in 'About Bambu Studio'|'About BambuStudio') ;; *) exit 1;; esac; "
+                 "[ \"$(xdotool getwindowfocus)\" = \"$target\" ]; "
+                 "xdotool windowclose \"$target\"; printf 'AMS_ABOUT_CLOSED\\n'")
+        result=client.tool('shell',command=command,timeout=5)
+        if result.get('failed') or 'AMS_ABOUT_CLOSED' not in result.get('text',''):
+            raise GUIBlocked('Cannot safely close About dialog')
+    else: raise GUIBlocked('Cannot identify a safe dismissal control')
+    deadline=time.monotonic()+5
+    while time.monotonic()<deadline:
+        if not any(w['id']==window['id'] and w['mapped'] for w in client.desktop()['windows']): return
+        time.sleep(.25)
+    raise GUIBlocked('Dialog did not close')
+
+def preflight(client):
+    for _ in range(5):
+        desktop=client.desktop(); main,children=layout(desktop)
+        if not children:
+            if not main['focused']: raise GUIBlocked('Focus Bambu Studio Device tab')
+            ensure_device(client,desktop,main['id']); return
+        known=[(w,known_dialog(client,w)) for w in children]
+        if any(kind is None or (w['parent']!=main['id'] and not (kind=='info' and w['parent'] is None)) for w,kind in known):
+            raise GUIBlocked('Unknown blocking dialog; close it manually')
+        focused=[(w,kind) for w,kind in known if w['focused']]
+        if len(focused)!=1: raise GUIBlocked('Blocking dialog focus is uncertain')
+        dismiss(client,desktop,main,*focused[0])
+    raise GUIBlocked('Too many blocking dialogs')
+
+def verify_device(client,main_id):
+    try: _,wid,slots=detect(client)
+    except Exception as exc: raise GUIBlocked('Device tab or AMS not ready') from exc
+    if wid!=main_id or any(slots.get(s,{}).get('similarity',0)<.90 for s in ('A1','A2','A3','A4')):
+        raise GUIBlocked('Device tab or AMS not ready')
+
+def ensure_device(client,desktop,main_id,timeout=15.0):
+    """Initial preflight only; never navigate during assignment/readback."""
+    try:
+        verify_device(client,main_id)
+        return
+    except GUIBlocked:
+        pass
+    if client.desktop()!=desktop:
+        raise GUIBlocked('Desktop changed before Device navigation')
+    point=locate_device_tab(client,desktop,main_id)
+    if point is None:
+        raise GUIBlocked('Device tab or AMS not ready; navigation not identifiable')
+    if client.desktop()!=desktop:
+        raise GUIBlocked('Desktop changed before Device navigation')
+    print('GUI preflight: switching to Device tab',flush=True)
+    # Exactly one click; never retry a click after a transport failure.
+    client.tool('click',at=point)
+    deadline=time.monotonic()+timeout
+    while time.monotonic()<deadline:
+        current=client.desktop(); main,children=layout(current)
+        if main['id']!=main_id or not main['focused'] or children:
+            raise GUIBlocked('Bambu Studio focus or dialogs changed during Device navigation')
+        try:
+            verify_device(client,main_id)
+        except GUIBlocked:
+            time.sleep(.5)
+            continue
+        if client.desktop()!=current:
+            raise GUIBlocked('Desktop changed after Device navigation')
+        if time.monotonic()<deadline:
+            print('GUI preflight: Device tab and AMS verified',flush=True)
+            return
+    raise GUIBlocked('Device tab or AMS did not become ready after navigation')
+
+
+def require_material_only(client,main_id,material_id):
+    main,children=layout(client.desktop())
+    if main['id']!=main_id or len(children)!=1:
+        raise GUIBlocked('Unexpected dialog before commit; NOT committed')
+    w=children[0]
+    if w['id']!=material_id or w['parent']!=main_id or w['title']!='Materials Setting' or not w['focused']:
+        raise GUIBlocked('Expected material dialog not focused; NOT committed')
+
+
+def retrieval_dialog(client,desktop,main_id):
+    main,children=layout(desktop)
+    if main['id']!=main_id or len(children)!=1: return None
+    w=children[0]
+    if w['focused'] and w['parent'] in (None,main_id) and exact_info(client,w): return w
+    return None
+
+def dismiss_retrieval(client,main_id):
+    desktop=client.desktop(); main,_=layout(desktop)
+    w=retrieval_dialog(client,desktop,main_id)
+    if w is None: raise GUIBlocked('Expected retrieval dialog no longer identifiable')
+    dismiss(client,desktop,main,w,'info')
+
+def wait_for_ready(client,main_id,stable_seconds=3.0,timeout=20.0):
+    # GUI stability is not proof of live printer idle or synchronization.
+    # Wait without clicking; only an exact transient after readback is retryable.
+    deadline=time.monotonic()+timeout; since=None; previous=None
+    while time.monotonic()<deadline:
+        desktop=client.desktop(); main,children=layout(desktop)
+        if main['id']!=main_id: raise GUIBlocked('Bambu Studio window changed')
+        if not children and main['focused']:
+            now=time.monotonic()
+            if desktop!=previous or since is None: since=now
+            if now-since>=stable_seconds:
+                verify_device(client,main_id)
+                if client.desktop()==desktop and time.monotonic()<deadline: return
+                since=None
+        else:
+            since=None
+        previous=desktop
+        time.sleep(.25)
+    raise GUIBlocked('Device tab did not settle after confirmation')

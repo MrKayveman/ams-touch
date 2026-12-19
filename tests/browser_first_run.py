@@ -25,12 +25,14 @@ def main():
                 page.locator('#setupConfirm').check();page.locator('#setupRefresh').click()
                 page.evaluate("window.catalogAvailable=true;window.job={state:'running',action:'refresh',initial_setup:true,message:'Catalog refreshed. Reading A1...',step:1,total:4}")
                 page.wait_for_function("document.getElementById('setupHint').textContent.includes('Reading A1')")
-                assert page.locator('#setup').is_visible() and page.locator('#workarea').is_hidden()
+                assert page.locator('#loadingScreen').is_visible() and page.locator('#setup').is_hidden() and page.locator('#workarea').is_hidden()
+                assert 'Reading AMS' in page.locator('#loadingTitle').inner_text()
                 assert page.locator('#read').is_disabled() and page.locator('#setupRefresh').is_disabled()
                 if width==390:
                     page.evaluate("window.job={state:'error',action:'refresh',message:'Catalog saved, but AMS read failed. Tap Read AMS to retry.'}")
                     page.locator('#workarea').wait_for(state='visible')
-                    assert page.locator('.slot').count()==0 and page.locator('#read').is_enabled()
+                    assert page.locator('.slot').count()==0 and page.locator('#read').is_disabled()
+                    assert page.locator('#idleConfirm').is_enabled()
                     assert 'Catalog saved' in page.locator('#status').inner_text()
                 else:
                     page.evaluate("window.slotData=window.mockSlots;window.job={state:'done',action:'refresh',message:'Catalog refreshed and all four AMS slots read.'}")
@@ -40,6 +42,8 @@ def main():
             else:
                 assert page.locator('#setup').is_hidden() and page.locator('#workarea').is_visible()
                 assert page.evaluate('window.posts')==[]
+            assert page.locator('#read').is_disabled() and page.locator('#refresh').is_disabled()
+            page.locator('#idleConfirm').check()
             assert page.locator('#read').is_enabled() and page.locator('#refresh').is_enabled()
             assert not errors,errors
             page.close();print(width,height,'existing catalog bypass' if existing else 'setup gating, automatic pull and retry path passed')

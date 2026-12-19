@@ -1,8 +1,8 @@
 services:
   ams-touch:
     build: .
-    image: ams-touch:0.1.0-rc3
-    restart: unless-stopped
+    image: ams-touch:0.1.1
+    restart: "${AMS_RESTART_POLICY:-unless-stopped}"
     command: [serve]
     env_file: env.local
     ports:

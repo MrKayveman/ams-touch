@@ -5,10 +5,11 @@ from http.server import ThreadingHTTPServer
 from ams_touch.web import WebState,handler_for
 from ams_touch.operations import operation_lock
 from ams_touch.catalog import save_catalog
-from ams_touch.assign import UnverifiedWrite,assign_slot
+from ams_touch.assign import UnverifiedWrite,PendingSettingsError,assign_slot
 
 class Web(unittest.TestCase):
     def setUp(self):
+        guard=patch('ams_touch.web.preflight'); self.guard_mock=guard.start(); self.addCleanup(guard.stop)
         self.tmp=tempfile.TemporaryDirectory(); self.addCleanup(self.tmp.cleanup)
         self.factory=Mock(); self.state=WebState(self.tmp.name,self.factory)
         save_catalog(self.state.catalog,{'last_sync':'2026-01-01T00:00:00+00:00','manufacturers':{'INLAND':['INLAND PLA White']}})
@@ -43,6 +44,15 @@ class Web(unittest.TestCase):
         self.state.start(self.payload); s=self.wait()
         self.assertEqual(s['job']['state'],'error'); self.assertEqual(s['slots'],[])
         self.assertNotIn('sensitive',s['job']['message']); self.assertFalse(self.state.overrides.exists()); assign.assert_called_once()
+    @patch('ams_touch.web.assign_slot',side_effect=PendingSettingsError('sensitive remote error'))
+    def test_pending_mismatch_is_explicitly_not_committed(self,assign):
+        self.state.start(self.payload); s=self.wait()
+        self.assertEqual(s['job']['state'],'error')
+        self.assertIn('NOT committed',s['job']['message'])
+        self.assertNotIn('sensitive',s['job']['message'])
+        self.assertEqual(s['slots'],[])
+        self.assertFalse(self.state.overrides.exists())
+        assign.assert_called_once()
     def test_lock_exclusion(self):
         with operation_lock(self.tmp.name):
             self.state.start({'action':'read','confirmed':True}); s=self.wait()

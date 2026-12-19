@@ -43,10 +43,14 @@ See the LICENSE file for the full license terms.
 
 AMS-Touch does not redistribute the Bambu Studio binary.
 
+The experimental activity detector also uses the normalized geometry and colors of the upstream Pause, Stop and Resume print control SVGs from the same version.
+
 ## Runtime Dependencies
 
 - OpenCV Python Headless: https://github.com/opencv/opencv-python
 - NumPy: https://numpy.org
+- Tesseract OCR (Apache-2.0): https://github.com/tesseract-ocr/tesseract
+- English trained data: https://github.com/tesseract-ocr/tessdata
 - Python Docker base image: https://hub.docker.com/_/python
 
 These dependencies retain their respective licenses and

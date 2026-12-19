@@ -3,17 +3,33 @@ import re
 import time
 from .vision import detect, walk
 from .timing import timed
+from .gui import retrieval_dialog, PrinterInfoPending
 
 def center(n):
     b=n['bounds']; return [b['x']+b['w']//2,b['y']+b['h']//2]
 
 def inside(p,b): return b['x']<=p[0]<b['x']+b['w'] and b['y']<=p[1]<b['y']+b['h']
 
+# Studio displays ordinary custom colors as "(#RRGGBBAA)" and named
+# palette colors as "Black (#RRGGBBAA)". Preserve all eight hex digits;
+# the display name is not part of the actual color or verification.
+COLOR_FIELD = r'label "Color"\r?\n[ \t]*label "(?:[^"()#\r\n]+[ \t]+)?\((?P<rgba>#[0-9A-Fa-f]{8})\)"'
+
+class SettingsUnreadable(RuntimeError):
+    """A required exact material field was missing or ambiguous."""
+
 def parse_settings(text):
-    p=re.search(r'label "Filament"\nlabel "([^"\n]+)"',text)
-    c=re.search(r'label "Color"\nlabel "\((#[0-9A-Fa-f]{8})\)"',text)
-    if not p or not c: raise RuntimeError('Cannot read material settings')
-    return {'profile':p[1],'color':c[1].upper()}
+    profiles=re.findall(r'label "Filament"\r?\n[ \t]*label "([^"\r\n]+)"',text)
+    colors=re.findall(COLOR_FIELD,text)
+    if len(profiles)!=1 or len(colors)!=1:
+        raise SettingsUnreadable('Cannot read material settings')
+    return {'profile':profiles[0],'color':colors[0].upper()}
+
+def color_icon(text):
+    matches=list(re.finditer(COLOR_FIELD+r'\r?\n[ \t]*\[(?P<ref>e\d+)\] icon',text))
+    if len(matches)!=1 or len(re.findall(COLOR_FIELD,text))!=1:
+        raise SettingsUnreadable('Cannot identify the unique material color control')
+    return matches[0]['ref']
 
 def focused(client,wid):
     return any(w['id']==wid and w['focused'] and w['mapped'] for w in client.desktop()['windows'])
@@ -21,7 +37,9 @@ def focused(client,wid):
 def wait_material(client,parent):
     deadline=time.monotonic()+8
     while time.monotonic()<deadline:
-        matches=[w for w in client.desktop()['windows'] if w['title']=='Materials Setting' and w['parent']==parent and w['focused'] and w['mapped'] and w['app_id']=='BambuStudio']
+        desktop=client.desktop()
+        if retrieval_dialog(client,desktop,parent): raise PrinterInfoPending('Printer information is being retrieved')
+        matches=[w for w in desktop['windows'] if w['title']=='Materials Setting' and w['parent']==parent and w['focused'] and w['mapped'] and w['app_id']=='BambuStudio']
         if len(matches)==1: return matches[0]['id']
         time.sleep(.25)
     raise RuntimeError('Expected Materials Setting dialog not found')

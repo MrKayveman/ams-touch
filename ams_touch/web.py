@@ -6,23 +6,46 @@ import os
 import re
 import secrets
 import threading
+from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from .pelorus import Pelorus
+from .gui import preflight, GUIBlocked
 from .slots import read_slot
-from .assign import assign_slot, UnverifiedWrite
+from .assign import assign_slot, UnverifiedWrite, PendingSettingsError
 from .catalog import scan, save_catalog
 from .colors import suggest, load_overrides, remember
 from .operations import operation_lock, OperationBusy
-from .scheduler import status
+from .scheduler import status, refresh_interval
 
 SLOTS=('A1','A2','A3','A4')
+
+def valid_snapshot(data):
+    if not isinstance(data,dict): return False
+    try:
+        saved=datetime.fromisoformat(data['saved_at']); rows=data['slots']
+        return (saved.tzinfo is not None and saved<=datetime.now(timezone.utc)
+                and isinstance(rows,list) and len(rows)==4
+                and all(isinstance(row,dict) and isinstance(row.get('profile'),str)
+                        and row['profile'].strip() and isinstance(row.get('color'),str)
+                        and re.fullmatch(r'#[0-9A-Fa-f]{8}',row['color']) for row in rows)
+                and [row.get('slot') for row in rows]==list(SLOTS))
+    except (ValueError,TypeError,KeyError): return False
+
+def load_snapshot(path):
+    try:
+        data=json.loads(path.read_text())
+        if valid_snapshot(data): return data
+    except (OSError,ValueError,TypeError): pass
+    return None
 
 class WebState:
     def __init__(self, data_dir='/data', factory=Pelorus):
         self.data=Path(data_dir); self.factory=factory
         self.catalog=self.data/'filaments.json'; self.overrides=self.data/'colors.json'
         self.guard=threading.Lock(); self.slots=[]; self.job={'state':'idle','message':'Read AMS to begin.'}
+        self.slot_cache=self.data/'slots.json'; self.cached=load_snapshot(self.slot_cache)
+        if self.cached: self.job['message']='Saved AMS snapshot is unverified. Confirm printer idle and tap Read AMS to unlock editing.'
         self.token=secrets.token_urlsafe(32)
     def profiles(self):
         if not status(self.catalog)['last_sync']: return []
@@ -32,7 +55,7 @@ class WebState:
         return [{'manufacturer':m,'profile':p,**suggest(m,p,overrides=overrides)} for m,ps in data.items() for p in ps]
     def snapshot(self):
         with self.guard:
-            return {'slots':list(self.slots),'job':dict(self.job),'catalog':status(self.catalog),'csrf':self.token}
+            return {'slots':list(self.slots),'cached_slots':self.cached if not self.slots else None,'job':dict(self.job),'catalog':status(self.catalog),'csrf':self.token}
     def start(self, data):
         if not isinstance(data,dict) or data.get('confirmed') is not True: raise ValueError('Confirm printer idle and reserve Bambu Studio.')
         action=data.get('action')
@@ -71,6 +94,8 @@ class WebState:
                     raise ValueError('Initial catalog refresh required')
                 (self.data/'refresh-approval.json').unlink(missing_ok=True)
                 client=self.factory()
+                self.progress("Checking Bambu Studio windows and Device tab...")
+                preflight(client)
                 if action=='read':
                     new_slots=self.read_all(client)
                     message='All four slots read. No changes submitted.'
@@ -89,11 +114,22 @@ class WebState:
                     if data.get('remember'):
                         try: remember(self.overrides,data['manufacturer'],data['profile'],data['color'])
                         except Exception: message+=' Color preference could not be saved.'
+                if new_slots is not None:
+                    candidate={'saved_at':datetime.now(timezone.utc).isoformat(),'slots':new_slots}
+                    if valid_snapshot(candidate):
+                        try:
+                            save_catalog(self.slot_cache,candidate)
+                            self.cached=candidate
+                        except OSError: message+=' Startup snapshot could not be saved.'
             with self.guard:
                 if new_slots is not None: self.slots=new_slots
                 self.job={'state':'done','message':message,'action':action}
         except OperationBusy:
             with self.guard: self.job={'state':'error','message':'Another AMS-Touch operation is running. Read again when idle.','action':action}; self.slots=[]
+        except GUIBlocked:
+            with self.guard: self.job={'state':'error','message':'Bambu Studio not ready. Close unexpected dialogs, open Device with AMS visible, confirm printer idle and retry.','action':action}; self.slots=[]
+        except PendingSettingsError:
+            with self.guard: self.job={'state':'error','message':'Pending filament or color did not verify. NOT committed. Inspect Bambu Studio, close the pending dialog without confirming, and read AMS again.','action':action}; self.slots=[]
         except UnverifiedWrite:
             with self.guard: self.job={'state':'error','message':'Write outcome unverified. Inspect Bambu Studio and read AMS again. Do not resend blindly.','action':action}; self.slots=[]
         except Exception:
@@ -139,6 +175,7 @@ def handler_for(state, username, password):
     return Handler
 
 def serve(data_dir):
+    refresh_interval() # Validate cadence before accepting requests.
     username=os.environ.get('AMS_WEB_USER','admin'); password=os.environ.get('AMS_WEB_PASSWORD','')
     if not username or ':' in username or len(password)<12: raise ValueError('Set AMS_WEB_USER and AMS_WEB_PASSWORD (12+ characters)')
     state=WebState(data_dir)
