@@ -10,3 +10,8 @@ __pycache__/
 *.pyc
 .pytest_cache/
 .venv/
+
+# Host-side dependency follower lock
+.ams-follow.lock
+
+.env.local.restart.*

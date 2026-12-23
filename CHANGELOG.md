@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.2 — container startup and dependency following
+
+- Fix [#19](https://github.com/MrKayveman/ams-touch/issues/19): persist the resolved restart policy atomically in env.local; distinguish explicit settings, boot following and live following. Existing configurations without a mode remain explicit.
+- With Unraid Auto Start enabled, boot-follow mode persists `always` so a deliberate shutdown stop does not leave AMS-Touch stopped after the next Docker startup. Disabled Auto Start resolves to `no`.
+- Add an opt-in scheduled host follower that starts/stops the existing AMS-Touch Compose service according to the actual Bambu Studio container state; no Docker socket inside the application. Unknown or transitional states defer.
+- Exclude the Docker CLI's transient plugin socket from configuration comparison; reject unrelated effective setting changes as before.
+- Verified live following on Unraid 7.4.1 via CLI and scheduled Docker-tab start/stop. Graceful reboot validation deferred during a parity check; #19 remains open.
+- No changes to filament operations, cached snapshots or printer activity detection. #2, #14, #15, #17 and #20 remain open.
+
 ## 0.1.1 — named palette color support and non-modal operations
 
 - Correctly parse Bambu Studio named palette colors such as Black (#000000FF), preserving exact RGBA for pending verification and post-submit readback. The color picker can also open from an already named color.
