@@ -1,0 +1,253 @@
+"""Optional passive LAN MQTT telemetry; never publishes printer commands."""
+import ipaddress
+import json
+import math
+import os
+import re
+import secrets
+import ssl
+import threading
+import time
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from pathlib import Path
+
+
+@dataclass(frozen=True)
+class Config:
+    host: str
+    serial: str
+    access_code: str = field(repr=False)
+    ca_file: str = ''
+    verify: bool = True
+    stale_seconds: int = 300
+    check_hostname: bool = True
+    legacy_cert: bool = False
+
+    @classmethod
+    def from_env(cls, env=None):
+        env = os.environ if env is None else env
+        enabled = env.get('AMS_MQTT_ENABLED', 'false').lower()
+        if enabled == 'false':
+            return None
+        if enabled != 'true':
+            raise ValueError('Invalid MQTT enable setting')
+        # Require a private/local IPv4 address, not a cloud endpoint or discovery.
+        host = ipaddress.IPv4Address(env.get('AMS_MQTT_HOST', ''))
+        if not any(host in ipaddress.IPv4Network(n) for n in
+                   ('10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16')):
+            raise ValueError('MQTT host must be a private IPv4 address')
+        serial = env.get('AMS_MQTT_SERIAL', '')
+        if not re.fullmatch(r'[A-Za-z0-9]{8,40}', serial):
+            raise ValueError('Invalid printer serial')
+        code = env.get('AMS_MQTT_ACCESS_CODE', '')
+        code_file = env.get('AMS_MQTT_ACCESS_CODE_FILE', '')
+        if code_file:
+            if code:
+                raise ValueError('Use only one access code setting')
+            code = Path(code_file).read_text().strip()
+        if not code or len(code) > 128 or any(c.isspace() for c in code):
+            raise ValueError('Invalid access code')
+        verify = env.get('AMS_MQTT_TLS_VERIFY', 'true').lower()
+        if verify not in ('true', 'false'):
+            raise ValueError('Invalid MQTT TLS setting')
+        ca = env.get('AMS_MQTT_CA_FILE', '')
+        if ca and verify == 'false':
+            raise ValueError('CA file requires TLS verification')
+        hostname = env.get('AMS_MQTT_TLS_CHECK_HOSTNAME', 'true').lower()
+        if hostname not in ('true', 'false') or (verify == 'true' and hostname == 'false' and not ca):
+            raise ValueError('Disabling hostname validation requires a dedicated trusted CA file')
+        legacy = env.get('AMS_MQTT_TLS_LEGACY_CERT', 'false').lower()
+        if legacy not in ('true', 'false') or (legacy == 'true' and (verify != 'true' or not ca)):
+            raise ValueError('Legacy certificate compatibility requires verified TLS and a dedicated certificate file')
+        stale = int(env.get('AMS_MQTT_STALE_SECONDS', '300'))
+        if not 30 <= stale <= 3600:
+            raise ValueError('Invalid telemetry expiry')
+        return cls(str(host), serial, code, ca, verify == 'true', stale, hostname == 'true', legacy == 'true')
+
+
+def temperature_unit_from_env(env=None):
+    """Dashboard presentation only; the MQTT parser and API readings stay Celsius."""
+    env = os.environ if env is None else env
+    unit = env.get('AMS_TEMPERATURE_UNIT', 'C').strip().upper()
+    if unit not in ('C', 'F'):
+        print('AMS_TEMPERATURE_UNIT must be C or F; using Celsius.', flush=True)
+        return 'C'
+    return unit
+
+
+def number(value, low, high):
+    if isinstance(value, bool) or not isinstance(value, (int, float, str)):
+        return None
+    try:
+        result = float(value)
+    except (ValueError, OverflowError):
+        return None
+    return result if math.isfinite(result) and low <= result <= high else None
+
+
+def parse_report(payload):
+    """Extract only explicitly present fields for original AMS ID 0.
+
+    Missing fields are deltas, invalid fields invalidate the corresponding value.
+    The ordinal humidity grade is independent of actual RH; never estimate either.
+    """
+    if len(payload) > 1024 * 1024:
+        return {}
+    try:
+        report = json.loads(payload)
+        units = report['print']['ams']['ams']
+    except (ValueError, TypeError, KeyError, RecursionError):
+        return {}
+    if not isinstance(units, list):
+        return {}
+    matches = [u for u in units if isinstance(u, dict) and
+               type(u.get('id')) in (int, str) and str(u['id']) == '0']
+    if len(matches) != 1:
+        return {}
+    unit = matches[0]
+    values = {}
+    if 'humidity_raw' in unit:
+        values['humidity_percent'] = number(unit['humidity_raw'], 0, 100)
+    if 'humidity' in unit:
+        # Bambu Studio v02.09.02.62 AMSItem.cpp uses the original AMS index
+        # directly; its hum_level5 icon is A (dry), hum_level1 is E (wet).
+        level = number(unit['humidity'], 1, 5)
+        values['humidity_grade'] = 'EDCBA'[int(level) - 1] if level is not None and level.is_integer() else None
+    if 'temp' in unit:
+        values['temperature_c'] = number(unit['temp'], 0, 100)
+    return values
+
+
+class Telemetry:
+    def __init__(self, config=None, clock=time.monotonic, wall_clock=None):
+        self.config = config
+        self.clock = clock
+        self.wall_clock = wall_clock or (lambda: datetime.now(timezone.utc))
+        self.lock = threading.Lock()
+        self.state = 'disabled' if config is None else 'connecting'
+        self.values = {}
+        self.last_read_at = None
+        self.field_read_at = {}
+        self.client = None
+
+    def transition(self, state):
+        with self.lock:
+            self.state = state
+            self.values.clear()
+
+    def snapshot(self):
+        with self.lock:
+            now = self.clock()
+            result = {'status': self.state, 'humidity_percent': None, 'temperature_c': None,
+                      'humidity_grade': None, 'last_read_at': self.last_read_at,
+                      'field_read_at': dict(self.field_read_at)}
+            if self.state != 'listening':
+                return result
+            for name, (value, timestamp) in self.values.items():
+                if now - timestamp < self.config.stale_seconds:
+                    result[name] = value
+            if any(result[k] is not None for k in ('humidity_percent', 'temperature_c', 'humidity_grade')):
+                result['status'] = 'live'
+            elif self.values:
+                result['status'] = 'stale'
+            else:
+                result['status'] = 'waiting'
+            return result
+
+    def ingest(self, topic, payload, retained=False):
+        if not self.config or retained or topic != self.topic:
+            return
+        values = parse_report(payload)
+        with self.lock:
+            if self.state != 'listening':
+                return
+            now = self.clock()
+            received = self.wall_clock().isoformat()
+            for key, value in values.items():
+                self.values[key] = (value, now)
+                if value is not None:
+                    self.field_read_at[key] = received
+                    self.last_read_at = received
+
+    @property
+    def topic(self):
+        return f'device/{self.config.serial}/report'
+
+    def start(self):
+        if self.config is None:
+            return
+        # Lazy import: optional telemetry cannot prevent existing GUI use.
+        import paho.mqtt.client as mqtt
+        cfg = self.config
+        client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2,
+                             client_id='ams-touch-' + secrets.token_hex(8),
+                             clean_session=True, protocol=mqtt.MQTTv311)
+        client.username_pw_set('bblp', cfg.access_code)
+        context = ssl.create_default_context(cafile=cfg.ca_file or None)
+        context.minimum_version = ssl.TLSVersion.TLSv1_2
+        if cfg.legacy_cert:
+            context.verify_flags &= ~ssl.VERIFY_X509_STRICT
+            print('MQTT telemetry: legacy certificate compatibility enabled.', flush=True)
+        if not cfg.verify:
+            context.check_hostname = False
+            context.verify_mode = ssl.CERT_NONE
+            print('MQTT telemetry: WARNING TLS peer verification disabled; trusted LAN only.', flush=True)
+        if cfg.verify and not cfg.check_hostname:
+            print('MQTT telemetry: TLS certificate trust enabled; hostname check disabled.', flush=True)
+        client.tls_set_context(context)
+        client.tls_insecure_set(not cfg.verify or not cfg.check_hostname)
+        client.reconnect_delay_set(min_delay=5, max_delay=120)
+        client.on_connect = self._on_connect
+        client.on_subscribe = self._on_subscribe
+        client.on_disconnect = self._on_disconnect
+        client.on_connect_fail = lambda c, u: self.transition('disconnected')
+        client.on_message = self._on_message
+        self.client = client
+        client.connect_async(cfg.host, 8883, keepalive=60)
+        client.loop_start()
+
+    def _on_connect(self, client, userdata, flags, reason, properties):
+        if reason.is_failure:
+            self.transition('connection_rejected')
+            return
+        self.transition('connecting')
+        rc, _ = client.subscribe(self.topic, qos=0)
+        if rc != 0:
+            self.transition('subscription_rejected')
+
+    def _on_subscribe(self, client, userdata, mid, reasons, properties):
+        self.transition('listening' if len(reasons) == 1 and not reasons[0].is_failure else 'subscription_rejected')
+
+    def _on_disconnect(self, client, userdata, flags, reason, properties):
+        self.transition('disconnected')
+
+    def _on_message(self, client, userdata, message):
+        self.ingest(message.topic, message.payload, message.retain)
+
+    def stop(self):
+        if self.client is not None:
+            self.client.disconnect()
+            self.client.loop_stop()
+            self.transition('disconnected')
+
+
+def start_from_env():
+    try:
+        telemetry = Telemetry(Config.from_env())
+        telemetry.start()
+        if telemetry.config:
+            print('MQTT telemetry: passive report subscription enabled.', flush=True)
+        return telemetry
+    except Exception as exc:
+        # Fixed categories only, never include exception text or credentials.
+        category = ('certificate or secret file permissions' if isinstance(exc, PermissionError)
+                    else 'missing certificate or secret file' if isinstance(exc, FileNotFoundError)
+                    else 'TLS certificate configuration' if isinstance(exc, ssl.SSLError)
+                    else 'invalid MQTT configuration' if isinstance(exc, ValueError)
+                    else 'MQTT library unavailable' if isinstance(exc, ImportError)
+                    else 'initialization error')
+        print(f'MQTT telemetry: setup failed ({category}). GUI remains available.', flush=True)
+        telemetry = Telemetry()
+        telemetry.transition('configuration_error')
+        return telemetry

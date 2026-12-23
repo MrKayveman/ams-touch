@@ -1,4 +1,4 @@
-import base64,json,tempfile,threading,time,unittest,urllib.request,urllib.error
+import base64,json,os,tempfile,threading,time,unittest,urllib.request,urllib.error
 from pathlib import Path
 from unittest.mock import Mock,patch
 from http.server import ThreadingHTTPServer
@@ -22,6 +22,14 @@ class Web(unittest.TestCase):
             if s['job']['state']!='running':return s
             time.sleep(.01)
         self.fail('job did not finish')
+    def test_temperature_unit_snapshot(self):
+        telemetry=Mock()
+        telemetry.snapshot.return_value={'temperature_c':27.6,'status':'live'}
+        for unit in ('C','F'):
+            with patch.dict(os.environ,{'AMS_TEMPERATURE_UNIT':unit}):
+                state=WebState(self.tmp.name,self.factory,telemetry=telemetry)
+                self.assertEqual(state.snapshot()['temperature_unit'],unit)
+                self.assertEqual(state.snapshot()['telemetry']['temperature_c'],27.6)
     def test_reject_missing_confirm(self):
         with self.assertRaises(ValueError): self.state.start({'action':'read'})
         self.factory.assert_not_called()
@@ -74,7 +82,10 @@ class Web(unittest.TestCase):
         with self.assertRaises(urllib.error.HTTPError) as exc:get('/api/state')
         self.assertEqual(exc.exception.code,401)
         with get('/',{'Authorization':auth}) as r:self.assertIn(b'AMS-Touch',r.read())
-        with get('/api/state',{'Authorization':auth}) as r:self.assertEqual(json.load(r)['csrf'],self.state.token)
+        with get('/api/state',{'Authorization':auth}) as r:
+            result=json.load(r)
+            self.assertEqual(result['csrf'],self.state.token)
+            self.assertEqual(result['telemetry'],{'status':'disabled','humidity_percent':None,'temperature_c':None,'humidity_grade':None,'last_read_at':None,'field_read_at':{}})
         for asset,marker in [('/mode.js',b'AMSChooseMode'),('/enhanced.css',b'.view-enhanced')]:
             with get(asset,{'Authorization':auth}) as r:self.assertIn(marker,r.read())
             with self.assertRaises(urllib.error.HTTPError) as exc:get(asset)

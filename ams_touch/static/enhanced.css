@@ -12,3 +12,20 @@
 @media (min-width:700px) and (min-height:380px) {
 .view-enhanced.layout-compact header{padding:6px 12px}.view-enhanced.layout-compact main,.view-enhanced.layout-compact main.editing{display:flex;max-width:none;padding:6px 10px;gap:0}.view-enhanced.layout-compact main:not(.editing) .slots{display:block}.view-enhanced.layout-compact main:not(.editing) .slot{min-height:155px;float:left;width:calc(25% - 8px);margin:4px;padding:10px}.view-enhanced.layout-compact main:not(.editing) .slot .sample{width:68px;height:68px;margin:5px auto;border-width:4px}.view-enhanced.layout-compact .sample:after{width:18px;height:18px;border-width:3px}.view-enhanced.layout-compact .editing .dashboard{width:24%;padding:0 4px 0 0}.view-enhanced.layout-compact .editing #editor{width:auto;padding:8px 12px}.view-enhanced.layout-compact .editing .slot{min-height:68px;margin-bottom:5px;padding:7px}.view-enhanced.layout-compact .editing .slot .sample{width:23px;height:23px}.view-enhanced.layout-compact .editing .slot .sample:after{width:7px;height:7px}.view-enhanced.layout-compact .slotHeader{margin:5px 4px}.view-enhanced.layout-compact .editing .slotHeader{margin:0 0 5px}.view-enhanced.layout-compact .slotHeader h2{font-size:17px}.view-enhanced.layout-compact #editor h2{font-size:20px}.view-enhanced.layout-compact .profileChoices{max-height:calc(100vh - 330px)}.view-enhanced.layout-compact .editorPane .paletteChoice{min-height:44px}.view-enhanced.layout-compact footer,.view-enhanced.layout-compact .note{margin:4px 0 0}.view-enhanced.layout-compact button:not(:disabled):hover{transform:none}
 }
+
+/* Keep the heading aligned with the telemetry bar on wide compact panels. */
+@media(min-width:900px){
+ .view-enhanced.layout-compact .dashboardHeader .slotHeader{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:3px;margin:0}
+ .view-enhanced.layout-compact .dashboardHeader .slotHeader h2{font-size:19px;margin:0}
+ .view-enhanced.layout-compact .dashboardHeader .slotHeader span{font-size:13px}
+ .view-enhanced.layout-compact .editing .dashboardHeader .slotHeader{display:block}
+}
+
+/* Keep the shared side navigation rather than the former full-width toolbar. */
+@media(min-width:800px){
+ .view-enhanced #workspace{display:flex;gap:14px;align-items:flex-start}
+ .view-enhanced #workspace .commandbar{background:#14232f;border-color:var(--edge)}
+}
+@media(min-width:800px) and (min-height:380px){
+ .view-enhanced.layout-compact #workspace{display:flex;flex-direction:row;align-items:stretch;gap:10px}
+}

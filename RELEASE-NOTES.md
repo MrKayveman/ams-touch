@@ -1,57 +1,33 @@
-# AMS-Touch v0.1.2 — container startup and dependency following
+# AMS-Touch v0.1.3 — AMS telemetry and tablet dashboard
 
-This focused patch builds on v0.1.1. It addresses the reported Unraid
-startup-policy persistence problem (#19) and adds an opt-in live dependency
-follower for same-host deployments.
+This release adds optional AMS environment readings for
+[#14](https://github.com/MrKayveman/ams-touch/issues/14), plus a refined touch dashboard.
 
-## What's new
+- Actual raw relative humidity percentage and internal AMS temperature on
+  the existing dashboard, with an original SVG droplet.
+- Passive LAN MQTT report subscription integrated in AMS-Touch; no separate
+  broker or Home Assistant. Opt-in, disabled by default, no request or publish
+  commands. No change to GUI-based filament management or idle acknowledgement.
+- Certificate verification defaults on; optional local trust configuration,
+  secret-file support, independent stale handling and bounded reconnects.
+- Reports are read only in memory and sanitized before the existing authenticated
+  API exposes the measurements, actual humidity grade and last receipt timestamps. Missing readings remain unavailable.
+- Add full date/time of the last valid receipt and the firmware grade overlay on the original droplet. Correct cached-snapshot grid warning.
+- Add selectable Celsius or Fahrenheit dashboard temperature via `AMS_TEMPERATURE_UNIT`, default Celsius; explicitly choose the units during initial setup and document passive update timing.
+- Move the read/refresh controls and idle acknowledgement into a left-side operation navigation on wider screens; preserve top controls on narrow screens and both presentation modes.
+- Improve wide compact tablet layout: larger telemetry values and Last Reading as a third metric beside the slot heading.
+- Make initial loading, reconnecting, stale data and configuration errors prominent across the full telemetry banner.
+- Incorporate the opt-in legacy certificate compatibility setting successfully tested on Unraid, retaining certificate verification.
 
-- The host launch helper can persist the resolved restart policy in env.local
-  instead of exporting it only for the current Compose invocation.
-  Configuration validation ignores Docker CLI's transient plugin socket while
-  continuing to reject unintended changes to other effective settings.
-- With boot following enabled, Unraid Auto Start ON resolves to `always`
-  (including graceful stop/reboot); OFF resolves to `no`. Without an Unraid
-  list, the helper follows the upstream Docker engine boot policy.
-- Optional live-state following uses a scheduled **host** script to start
-  AMS-Touch when Bambu Studio is running, and stop AMS-Touch when Studio is
-  confirmed stopped. No Docker socket or daemon privileges in AMS-Touch.
-  Live following requires a persistent host schedule; the package does not
-  install or alter global Unraid settings.
-- Explicit restart policies remain independent. Existing settings without
-  the new mode are treated as explicit to avoid silently changing behavior.
-- Invalid, ambiguous or unavailable runtime status does not authorize a
-  container lifecycle action. No automatic GUI actions or material writes.
+See [MQTT-TELEMETRY.md](MQTT-TELEMETRY.md) for the reasons, architecture,
+credentials, TLS tradeoffs, compatibility, testing, and troubleshooting.
+Follow [DEPLOYMENT.md](DEPLOYMENT.md) to preserve configuration and data.
+Image tag: ams-touch:0.1.3 (built locally from source).
 
-## Upgrade
+## Verification and remaining work
 
-Back up the existing env.local, source and persistent /data, then follow
-[DEPLOYMENT.md](DEPLOYMENT.md). Image tag: `ams-touch:0.1.2` (built locally
-from source). For the live dependency mode, set `AMS_RESTART_MODE=live`,
-run `sh scripts/compose-up.sh bambustudio`, and configure the host schedule
-as described in README. For boot-policy-only following, use
-`AMS_RESTART_MODE=follow`. Reuse the existing Compose project and data path.
+Live testing on the maintainer’s Unraid/P1S in cloud mode showed 32% RH, temperature around 27–28°C, humidity grade D, and last-reading timestamps in the updated compact dashboard on a 1200×600 tablet. Offline JavaScript and MQTT parser/lifecycle tests cover loading, stale fields, disconnects, read-only behavior and unit conversion. Full host-side image regression, sustained printing and real reconnect testing remain outstanding; other AMS models are not validated. The earlier v0.1.2 release's Unraid live-follow behavior remains unchanged; real reboot testing (#19) and host scheduler automation (#20) are still outstanding. #2, #15 and #17 remain open. See CHANGELOG.md for historical releases.
 
-## Validation and issue scope
+## Install or upgrade
 
-- [#19](https://github.com/MrKayveman/ams-touch/issues/19): implementation
-  and mocked host CLI regression tests included. Tested successfully on Unraid
-  7.4.1: upgraded from 0.1.1, rebuilt with the persisted live policy, manually
-  reconciled stopped/running Bambu Studio, and confirmed scheduled start/stop
-  from the Docker tab. A graceful host reboot was intentionally deferred while
-  the NAS was running a parity check. Boot-only mode is covered by mocked
-  tests, not a live reboot. #19 remains open for reboot verification.
-- [#20](https://github.com/MrKayveman/ams-touch/issues/20): automated host
-  scheduler installation/removal is a future enhancement; live mode currently
-  requires manual schedule configuration.
-- [#2](https://github.com/MrKayveman/ams-touch/issues/2): configurable catalog
-  due interval remains available; no unattended GUI scans.
-- [#17](https://github.com/MrKayveman/ams-touch/issues/17): automatic startup
-  slot read remains deferred, pending reliable positive idle detection.
-- [#14](https://github.com/MrKayveman/ams-touch/issues/14) and
-  [#15](https://github.com/MrKayveman/ams-touch/issues/15): actual humidity
-  percentage and filament favorites are still planned, not included.
-
-All application GUI, catalog and assignment behavior is unchanged from 0.1.1.
-Operator idle and GUI reservation confirmation remains required. A running
-Bambu Studio container is not proof of printer readiness or idle state.
+Download the release source ZIP or clone tag v0.1.3. Preserve your existing private env.local, Compose adjustments and persistent data. Build locally using Docker Compose. For a new install, choose C or F via AMS_TEMPERATURE_UNIT while editing env.local; telemetry remains opt-in. See README.md and DEPLOYMENT.md.
