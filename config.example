@@ -2,6 +2,9 @@
 AMS_BIND_IP=127.0.0.1
 AMS_PORT=8080
 AMS_DATA_DIR=./data
+# Host startup: explicit (default), follow (boot policy), or live (scheduled host follower).
+AMS_RESTART_MODE=explicit
+AMS_RESTART_POLICY=unless-stopped
 PELORUS_URL=https://YOUR_BAMBU_STUDIO_HOST:3001/api/pelorus
 PELORUS_USERNAME=your-bambu-webui-user
 PELORUS_PASSWORD=replace-with-your-private-password

@@ -17,3 +17,6 @@ tests
 *.tar.gz
 inputs/
 .codex/
+
+.ams-follow.lock
+.env.local.restart.*

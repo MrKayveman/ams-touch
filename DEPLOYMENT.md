@@ -1,9 +1,8 @@
-# AMS-Touch 0.1.1 — deployment and release checklist
+# AMS-Touch 0.1.2 — deployment and release checklist
 
-This is the consolidated source package containing the tested internal
-RC4 build, all three navigation/dialog hotfixes, and the 0.1.1 named-color
-parser and inline confirmation changes. It builds the
-`ams-touch:0.1.1` local Docker image. No registry image is required.
+This source package adds persisted startup policy and optional host-side
+live container-state following to v0.1.1. It builds the
+`ams-touch:0.1.2` local Docker image. No registry image is required.
 
 ## Existing installations: back up and upgrade
 
@@ -11,12 +10,14 @@ parser and inline confirmation changes. It builds the
    assignment. Reserve the Bambu Studio GUI. Do not run two instances against
    the same GUI. Keep the existing upstream Bambu Studio container.
 2. Locate your current Compose project and persistent `/data` bind mount.
-   Stop only AMS-Touch. Use the same Compose project name, configuration and
+   Disable any live follower schedule, then stop only AMS-Touch. Use the same
+   Compose project name, configuration and
    persistent data path as before. Back up the complete install directory,
    including env.local and data, to a private location outside that directory.
    If AMS_DATA_DIR is an external path or symlink, back up its actual contents
    separately. Do not share a backup or env.local; they contain secrets.
-3. Download the [v0.1.1 source archive](https://github.com/MrKayveman/ams-touch/releases/tag/v0.1.1)
+3. Use the supplied internal test archive, or after public release download the
+   [v0.1.2 source archive](https://github.com/MrKayveman/ams-touch/releases/tag/v0.1.2)
    and extract it into a separate staging directory. Copy the project files
    from its extracted root into your existing source directory (GitHub's
    generated archive has a top-level project folder). The source contains no
@@ -34,7 +35,7 @@ your usual `-p PROJECT` option on every Compose command if applicable):
 
     docker compose --env-file env.local stop ams-touch
     umask 077
-    backup="../ams-touch-pre-0.1.1-$(date +%Y%m%d-%H%M%S).tar.gz"
+    backup="../ams-touch-pre-0.1.2-$(date +%Y%m%d-%H%M%S).tar.gz"
     tar -czf "$backup" .
     # Only after the backup succeeds, extract the downloaded source
     # archive into a separate directory and copy its project files.
@@ -43,9 +44,12 @@ your usual `-p PROJECT` option on every Compose command if applicable):
     docker compose --env-file env.local build ams-touch
     docker run --rm --network none --entrypoint python \
       -v "$PWD/tests:/app/tests:ro" -v "$PWD/scripts:/app/scripts:ro" \
-      ams-touch:0.1.1 -m unittest discover -s tests -p 'test_*.py'
+      ams-touch:0.1.2 -m unittest discover -s tests -p 'test_*.py'
     # Continue only if validation passes:
+    # For explicit mode only:
     docker compose --env-file env.local up -d
+    # For follow or live mode, instead run:
+    # sh scripts/compose-up.sh bambustudio
     docker compose --env-file env.local logs --tail 100 ams-touch
 
 The isolated test container has no Pelorus credentials, production data or
@@ -82,39 +86,62 @@ With the printer idle and no concurrent GUI interaction:
   removes the need to select Device manually, not the need to confirm idle.
   See ACTIVITY-TEST.md and ROADMAP.md.
 
+## Unraid dependency validation (issue #19)
+
+Use the same project name and directory as the current installation. Set one
+mode in env.local and use the host helper. Do not enable a second AMS-Touch
+container or its separate Unraid Auto Start toggle when testing live following.
+Before any stop/reboot, ensure the printer is idle and no AMS operation is
+running.
+
+1. **Boot policy:** set `AMS_RESTART_MODE=follow`, enable Bambu Studio's
+   Unraid Auto Start, run `sh scripts/compose-up.sh bambustudio`, and verify:
+
+       grep '^AMS_RESTART_POLICY=' env.local
+       docker inspect AMS_TOUCH_CONTAINER --format '{{.HostConfig.RestartPolicy.Name}}'
+
+   Both should report `always`. A plain Compose recreate should retain it.
+   Test a real graceful shutdown/reboot. For the OFF case, disable Bambu
+   Studio's Auto Start and rerun the helper; both should report `no`.
+2. **Live dependency (optional):** set `AMS_RESTART_MODE=live` and rerun the
+   same helper. Verify the persisted policy and actual engine policy are both
+   `no`. Configure the host schedule from README before testing.
+   - Stop Bambu Studio manually; wait one schedule interval. AMS-Touch
+     should stop.
+   - Start Bambu Studio; after reconciliation, AMS-Touch should start.
+   - Repeat with a graceful host reboot. With the schedule active and
+     Bambu Studio Auto Start enabled, both should eventually be running.
+     With upstream Auto Start disabled and its engine policy also not
+     starting it, AMS-Touch should remain stopped.
+   - Missing/unavailable containers and transitional states are deferred; do
+     not confuse a running container with a ready printer.
+3. Fresh browser load must retain the normal read-only cached state and
+   still require manual idle acknowledgement before any read/edit.
+4. Disable/suspend the scheduled follower before intentionally stopping
+   AMS-Touch, upgrades, or rollback. Otherwise it may start AMS-Touch
+   again whenever Bambu Studio is running.
+
 ## Rollback
 
-If validation or a live operation fails, stop only the 0.1.1 service and use
+If validation or a live operation fails, disable the live follower schedule
+first (if enabled), stop only the 0.1.2 service and use
 the private backup. Restore the prior source, Compose and environment from
 that backup, keeping any newer data you need in a separate private copy
 before replacing it. Restore an external /data backup separately if needed.
 Run Compose with the original project name and original configuration. Do
 not run two copies at once. Never blindly resend an uncertain assignment.
 
-## Release scope and maintenance
+## Release scope and verification
 
-- Version file, Python __version__, local Compose image tag and UI badge are
-  aligned to 0.1.1. This is a source-based release, not a registry image.
-- The release consolidates the previous RC4 draft stack (#6–#12) with the
-  later tested dialog, Device navigation, named-color and inline acknowledgement
-  improvements. Existing public screenshots are retained; they depict RC3.
-- Resolved issue scope: #1, #3, #4, #5 and #13. Keep #2 open: the due interval
-  is configurable and defaults to 30 minutes, but automatic idle-only scanning
-  is not implemented. Existing env.local overrides still apply. Keep #14
-  (humidity percentage) and #15 (favorite filaments) open.
-- The maintainer reports successful live testing of the resolved workflows
-  and approved 0.1.1 for public release. See RELEASE-NOTES.md for details.
-
-## Local verification
-
-The named Black RGBA regression is covered by an end-to-end mocked assignment
-using the actual parser, verifying that the Confirm click occurs exactly once
-and that alpha mismatches or unreadable settings stop before committing.
-The inline acknowledgement is covered by read and refresh JavaScript tests.
-160 selected Python unit tests (with the unused OpenCV import stubbed) and
-four JavaScript suites passed. Seven OpenCV-dependent image tests and
-Chromium/Docker validation remain outstanding in this executor.
-For additional validation, run the full real-image unit suite using the
-built image and smoke-test an intended filament assignment while idle. The
-preparation executor did not have Docker, OpenCV or a working Chromium
-executable; these results are not a claim of full automated test coverage.
+- Version file, Python __version__, local Compose tag and UI badge are
+  aligned to 0.1.2. Existing public screenshots depict RC3.
+- #19 is the current patch target. Live following was verified on the
+  maintainer's Unraid 7.4.1 host with manual reconciliation and scheduled
+  Docker-tab start/stop. Graceful reboot testing was deferred during a parity
+  check; #19 stays open for that verification. Boot-only mode was tested
+  with a mocked CLI. #2, #14, #15, #17 and #20 remain open.
+- Earlier v0.1.1 functionality (including #1, #3, #4, #5 and #13) is unchanged.
+- In this preparation executor, Docker and OpenCV are unavailable. Run the
+  complete real-image suite using the command above, then test on the NAS.
+  The host-script tests independently run with Python's standard library
+  and shell utilities (`flock` included).

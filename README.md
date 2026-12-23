@@ -2,7 +2,7 @@
 
 A lightweight, touch-first control panel for changing filament profiles and colors on a Bambu Lab P1S with one original four-slot AMS. Reuse an old tablet, or use a richer dashboard on a modern computer.
 
-**v0.1.1 — early preview.** [Release downloads](https://github.com/MrKayveman/ams-touch/releases/tag/v0.1.1) · [Release notes](RELEASE-NOTES.md) · [Upgrade and rollback](DEPLOYMENT.md). Unofficial community project; not affiliated with Bambu Lab or LinuxServer.io. Tested on one printer and deployment. Not a replacement for Bambu Studio.
+**v0.1.2 — early preview.** [Release downloads](https://github.com/MrKayveman/ams-touch/releases/tag/v0.1.2) · [Release notes](RELEASE-NOTES.md) · [Upgrade and rollback](DEPLOYMENT.md). Unofficial community project; not affiliated with Bambu Lab or LinuxServer.io. Tested on one printer and deployment. Not a replacement for Bambu Studio.
 
 ## Why AMS-Touch?
 
@@ -37,7 +37,7 @@ Existing RC3 screenshots (0.1.1 includes loading and recovery behavior). The sou
 - Progress updates, shared operation lock, exact pending settings checks, one commit attempt and verified Bambu Studio readback.
 - Optional faster keyboard and accessibility scrollbar paths. No additional packages installed in Bambu Studio.
 - Guarded automatic Device-tab navigation and recognized dialog dismissal before confirmed WebUI operations.
-- Last-known AMS slot snapshot restored read-only after restart, configurable catalog due interval, and optional same-host auto-start policy helper.
+- Last-known AMS slot snapshot restored read-only after restart, configurable catalog due interval, and optional same-host boot-policy or live container-state following.
 - Read-only experimental printer-activity diagnostic. Operator idle confirmation remains required.
 
 ## How it works
@@ -72,7 +72,7 @@ Use the normal HTTPS port (3001 by default) and keep the container running. Once
 
 ### 2. Configure AMS-Touch
 
-Download the v0.1.1 source ZIP from [GitHub Releases](https://github.com/MrKayveman/ams-touch/releases/tag/v0.1.1) and extract it, or clone the repository at tag `v0.1.1`. For upgrades, preserve your existing configuration and data using [DEPLOYMENT.md](DEPLOYMENT.md). For a new installation, run from the extracted project directory on the Docker host:
+Use the supplied internal test source ZIP, or after public release download the v0.1.2 source ZIP from [GitHub Releases](https://github.com/MrKayveman/ams-touch/releases/tag/v0.1.2) and extract it, or clone the repository at tag `v0.1.2`. For upgrades, preserve your existing configuration and data using [DEPLOYMENT.md](DEPLOYMENT.md). For a new installation, run from the extracted project directory on the Docker host:
 
 ```sh
 mkdir -p data
@@ -98,13 +98,69 @@ docker compose --env-file env.local logs -f ams-touch
 
 This builds from source; no published registry image is required.
 
-**Optional: follow Bambu Studio's auto-start configuration.** On the same Docker host, substitute your actual Bambu Studio container name in:
+**Container startup and dependency modes (same Docker host).** Set the following in
+`env.local`; the default/migration-safe mode is `explicit`:
+
+| `AMS_RESTART_MODE` | Behavior |
+| --- | --- |
+| `explicit` | Independent startup; retain your chosen `AMS_RESTART_POLICY` (default `unless-stopped`). No automatic following. |
+| `follow` | Reconcile Bambu Studio's boot policy when you run the host helper. With an Unraid Auto Start list present, enabled means `always`, disabled means `no`. On other Docker hosts, inherit `always` / `unless-stopped`, or use `no`. |
+| `live` | A scheduled host-side follower starts/stops AMS-Touch to match Bambu Studio's actual container state. Sets and persists the independent Docker restart policy to `no`. |
+
+For either follow mode, edit `env.local` to set the selected mode (replace an
+existing entry, or add it if absent). Then run on the **Docker host**, not in a
+container:
 
 ```sh
 sh scripts/compose-up.sh bambustudio
 ```
 
-Use this instead of the ordinary Compose up command at installation and on subsequent rebuilds. It inspects the upstream Docker restart policy and, on Unraid, reads its Auto Start list when present. If the upstream is configured to start on boot, AMS-Touch uses the matching engine policy (or `unless-stopped` for Unraid Auto Start alone); otherwise it uses `no`. The helper does not edit Unraid's Auto Start toggle, guarantee service startup order, monitor later configuration changes, start Bambu Studio, or require Docker socket access inside AMS-Touch. For Unraid-managed installations without the helper, enable Auto Start for both containers and place Bambu Studio first in the Docker tab. A fresh AMS read still requires confirmation after startup. Plain Compose retains the existing `unless-stopped` default unless `AMS_RESTART_POLICY` is explicitly configured. If using Unraid, install with a local Docker build and the equivalent container settings (port 8080, persistent `/data`, environment variables, command `serve`, restart unless stopped). Keep credentials and appdata in persistent storage, not `/tmp`.
+Substitute your actual Bambu Studio container name. If you use a custom
+Compose project name, use the same `COMPOSE_PROJECT_NAME` environment variable
+for the helper and scheduler that you use for deployment (or configure it in
+env.local). Do not export `AMS_RESTART_MODE` or `AMS_RESTART_POLICY` from the
+shell; edit env.local instead. The helper atomically persists the resolved
+policy in env.local, so future regular Compose builds do not revert it.
+It refuses ambiguous configuration rather than overwriting unrelated settings.
+Back up env.local before changing modes. Legacy env.local without a mode is
+treated as explicit; a previous `AMS_RESTART_POLICY=no` is not automatically
+overridden.
+
+- **Boot following:** rerun the helper after changing Bambu Studio's Auto Start
+  setting or engine restart policy. On Unraid, `always` allows AMS-Touch to
+  restart after an explicit stop followed by a Docker daemon/host restart.
+  An explicit stop suppresses engine restarts until Docker restarts or the
+  container is manually started. Unraid's own Auto Start list is authoritative
+  when present; the helper only reads it. There is no startup ordering guarantee.
+- **Live following:** after setting `AMS_RESTART_MODE=live`, disable AMS-Touch's
+  separate Unraid Auto Start toggle (leave Bambu Studio's toggle as desired).
+  Run the helper above to build/create AMS-Touch without unconditionally
+  starting it and reconcile once. Then schedule this command on the host,
+  preferably every minute (Unraid User Scripts, Custom schedule `* * * * *`,
+  or an equivalent persistent host scheduler):
+
+  ```sh
+  cd /path/to/ams-touch
+  sh scripts/follow-bambu.sh bambustudio
+  ```
+
+  Use the deployed source directory and matching Compose project. The host
+  needs Docker Compose and `flock`. The follower does not run inside AMS-Touch.
+  There can be a delay of up to the scheduler interval (plus startup time).
+  It does not create missing containers, start/stop Bambu Studio, click Studio,
+  or read/write filament settings. Missing, restarting, paused or uncertain
+  containers cause deferral; when Bambu Studio is confirmed stopped, the
+  follower stops a running AMS-Touch. If Bambu Studio is running, an explicitly
+  stopped AMS-Touch will be started again at the next reconciliation.
+  A running Bambu Studio container does not guarantee the printer or GUI is
+  ready; ordinary confirmed manual operations remain required.
+  Pause/disable the host schedule before maintenance, changing modes, or
+  intentionally keeping AMS-Touch stopped. For live-mode rebuilds, rerun the
+  helper rather than unconditional `compose up -d`.
+
+No helper edits Unraid's global Auto Start list or mounts the Docker socket
+inside AMS-Touch. No unattended GUI reads or assignments are enabled.
+Keep credentials and appdata in persistent storage, not /tmp.
 
 Open `http://YOUR-LAN-IP:8080/` using the configured WebUI credentials (or access through a trusted HTTPS reverse proxy). **HTTP Basic credentials travel unencrypted on HTTP.** Prefer HTTPS, restrict access to trusted devices, and never expose either service directly to the internet.
 
@@ -202,4 +258,4 @@ Thank you for supporting independent open-source development!
 
 ### Experimental print activity diagnostic
 
-From the running 0.1.1 container, run `docker compose --env-file env.local exec -T ams-touch python -m ams_touch activity` with Bambu Studio on Device. The read-only diagnostic uses the SVG-derived active Pause/Stop/Resume geometry and colors, and does not click controls. `running` and `paused` indicate matched icon pairs; `busy` indicates an uncertain active-control candidate; `unknown` includes disabled or absent controls, preparation, unavailable desktop, and unsupported layouts. **Unknown is not idle.** The diagnostic also attempts OCR of the current and target nozzle temperatures in the known wide Device layout. Active Pause/Stop and current temperature above 200°C give high confidence of printing; the icon pair remains active evidence at lower or unreadable temperatures. Heat alone means busy/uncertain, never idle. The diagnostic does not enable automatic catalog refresh or startup readback. See [ACTIVITY-TEST.md](ACTIVITY-TEST.md) for test instructions. It requires real-world validation, including different DPI/themes and printer states. Geometry reference: [Bambu Studio v02.09.02.62 print control SVGs](https://github.com/bambulab/BambuStudio/tree/v02.09.02.62/resources/images).
+From the running 0.1.2 container, run `docker compose --env-file env.local exec -T ams-touch python -m ams_touch activity` with Bambu Studio on Device. The read-only diagnostic uses the SVG-derived active Pause/Stop/Resume geometry and colors, and does not click controls. `running` and `paused` indicate matched icon pairs; `busy` indicates an uncertain active-control candidate; `unknown` includes disabled or absent controls, preparation, unavailable desktop, and unsupported layouts. **Unknown is not idle.** The diagnostic also attempts OCR of the current and target nozzle temperatures in the known wide Device layout. Active Pause/Stop and current temperature above 200°C give high confidence of printing; the icon pair remains active evidence at lower or unreadable temperatures. Heat alone means busy/uncertain, never idle. The diagnostic does not enable automatic catalog refresh or startup readback. See [ACTIVITY-TEST.md](ACTIVITY-TEST.md) for test instructions. It requires real-world validation, including different DPI/themes and printer states. Geometry reference: [Bambu Studio v02.09.02.62 print control SVGs](https://github.com/bambulab/BambuStudio/tree/v02.09.02.62/resources/images).
