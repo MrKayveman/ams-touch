@@ -14,18 +14,18 @@ The goal is simple: make everyday filament changes more convenient, reuse hardwa
 
 ## Screenshots
 
-Existing RC3 screenshots; v0.1.3 has updated navigation, telemetry and loading behavior. The source-only ZIP links to the public documentation images.
+The AMS Overview screenshot reflects the updated v0.1.3 dashboard. Other screenshots show earlier versions of the setup and filament selection interface.
 
 ### Initial Setup
-![Initial Setup](https://raw.githubusercontent.com/MrKayveman/ams-touch/main/screenshots/initial-setup.png)
+![Initial Setup](screenshots/initial-setup.png)
 ### AMS Overview
-![AMS Overview](https://raw.githubusercontent.com/MrKayveman/ams-touch/main/screenshots/main-interface.png)
+![AMS Overview](screenshots/main-interface.png)
 
 ### Manufacturer Selection
-![Manufacturer Selection](https://raw.githubusercontent.com/MrKayveman/ams-touch/main/screenshots/manufacturer-selection.png)
+![Manufacturer Selection](screenshots/manufacturer-selection.png)
 
 ### Filament Profile Selection
-![Filament Profile Selection](https://raw.githubusercontent.com/MrKayveman/ams-touch/main/screenshots/filament-selection.png)
+![Filament Profile Selection](screenshots/filament-selection.png)
 
 ## Features
 
