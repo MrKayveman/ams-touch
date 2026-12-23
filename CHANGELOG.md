@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.1.3 — 2026-12-23 — AMS telemetry and tablet dashboard
+
+- Implement optional passive local MQTT subscription for issue #14: original AMS ID 0 raw relative humidity and internal temperature. No separate broker, cloud token, publish, or request command. Default off.
+- Add original droplet visualization and temperature on the dashboard, independent field expiry, disconnect/reconnect handling, and safe unavailable states.
+- Add explicit TLS verification options, optional mounted secret, sanitized API and documentation in MQTT-TELEMETRY.md.
+- Add `AMS_TEMPERATURE_UNIT=C|F` for container-wide dashboard temperature display. Raw MQTT/API readings remain Celsius; invalid values fall back to C. Document passive report timing and freshness.
+- Move Read AMS, Refresh catalog and their idle acknowledgement into a touch-sized left sidebar on wider displays; retain top controls on narrow displays and Lite mode for older browsers.
+- Improve compact-tablet readability: larger humidity and temperature values, Last Reading as a third metric, and align telemetry beside the slot heading on wide compact panels; retain full-row layout on small displays.
+- Keep the loading state inside the same compact telemetry bar. Add CSS asset regression checks.
+- Show a full-width telemetry loading/reconnecting/stale banner with clear connection state and indeterminate activity indicator; configuration and subscription errors remain explicit.
+- Add actual firmware humidity grade over the original droplet and local-time last valid receipt date/time (per-field when different). Fix cached-snapshot warning spanning the grid.
+- Incorporate opt-in legacy X.509 compatibility while retaining verified TLS, with safer configuration diagnostics.
+- Preserve existing GUI operations, manual idle confirmation, startup behavior, and data. Live RH/temperature, grade, timestamps and the compact tablet sidebar were demonstrated on the maintainer’s Unraid/P1S in cloud mode. Broader hardware, sustained printing and real reconnect validation remain outstanding. Temperature unit selection is explicitly documented in initial setup.
+
 ## 0.1.2 — container startup and dependency following
 
 - Fix [#19](https://github.com/MrKayveman/ams-touch/issues/19): persist the resolved restart policy atomically in env.local; distinguish explicit settings, boot following and live following. Existing configurations without a mode remain explicit.

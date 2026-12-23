@@ -1,0 +1,279 @@
+# Optional read-only AMS telemetry (v0.1.3 internal preview)
+
+## Why this exists
+
+AMS-Touch was created to make filament profile and color changes accessible on
+an older tablet without replacing Bambu Studio or requiring LAN-only mode.
+Bambu Studio is still the only path AMS-Touch uses to manipulate filament
+settings. Its existing GUI automation, idle confirmation, pending-settings
+verification and readback are unchanged.
+
+The original AMS has a humidity sensor, but the Studio interface may display
+a qualitative indicator rather than the actual relative humidity percentage.
+The local printer reports can contain the raw percentage and temperature.
+Displaying them next to the four slot cards helps users monitor desiccant
+condition without interacting with Bambu Studio, adding Home Assistant, or
+operating a separate MQTT broker. They are environmental measurements within
+the AMS, **not** a measurement of the moisture content of individual spools,
+and not an independent indication that a printer is idle.
+
+## Architecture and the read-only boundary
+
+    Browser -- authenticated AMS-Touch WebUI --> existing AMS-Touch container
+       GUI operations --> Pelorus --> Bambu Studio --> printer
+       telemetry only <-- Paho MQTT client <-- printer LAN MQTT endpoint
+
+The printer already provides an MQTT endpoint; AMS-Touch is only a client.
+The optional component connects to one configured private IPv4 address on TCP
+8883 using MQTT 3.1.1 over TLS, a random client identifier, a fresh session,
+username `bblp`, and the printer's local access code. It subscribes at QoS 0
+to exactly `device/<printer-serial>/report`. It never subscribes to wildcard
+topics, issues a request, sends an MQTT application PUBLISH, requests a full
+status report, performs discovery, talks to a cloud MQTT endpoint, or uses
+MQTT to change any printer configuration or control a print. Normal MQTT
+connection, subscription, keepalive and disconnect protocol packets are sent.
+
+Read-only is an **application behavior**, not a guarantee of access-code
+permissions: the printer may accept other requests from credentials that this
+application holds. The code is not a broker enforcing a read-only ACL. No
+additional Docker port, Docker socket, Home Assistant, MQTT broker, Bambu
+cloud token, account credentials, certificate impersonation, or permissions
+are required. The application does not modify the printer's network or
+authorization settings. Do not disable protective firmware features to use it.
+
+The client runs in the existing WebUI process on a background network loop.
+It automatically reconnects with bounded backoff, re-subscribes on successful
+connection, and receives whatever reports the printer is already publishing.
+It is not part of the GUI operation lock or any automated idle-detection
+logic. The local AMS-Touch API returns only the connection status, sanitized readings (or null), the humidity grade and last
+valid receipt timestamps, never printer identifiers, credentials, other
+report fields or raw messages. No readings, messages or credentials are stored
+by the telemetry module. No telemetry is shared with the Internet. The
+existing host-side container dependency and shutdown behavior are unchanged.
+
+## Configuration
+
+This feature is **off by default**, including for existing installations.
+If disabled, it makes no MQTT connection and the UI stays unchanged.
+Enable it only if you want the extra readings. On your Docker host, edit the
+existing private `env.local` (never overwrite it with config.example).
+
+| Environment variable | Default | Meaning |
+| --- | --- | --- |
+| AMS_MQTT_ENABLED | false | Set true to opt in. |
+| AMS_MQTT_HOST | unset | Printer's own private IPv4 address, **not** the NAS or Studio IP. Only RFC1918 IPv4 addresses accepted. |
+| AMS_MQTT_SERIAL | unset | Exact printer serial; case sensitive. |
+| AMS_MQTT_ACCESS_CODE | unset | Local printer access code, **not** Bambu account or Pelorus password. |
+| AMS_MQTT_ACCESS_CODE_FILE | unset | Alternative mounted private secret file; use instead of the preceding variable, not both. |
+| AMS_MQTT_TLS_VERIFY | true | Validate peer certificates; false is an explicit insecure compatibility option. |
+| AMS_MQTT_CA_FILE | unset | Optional path inside the container to a trusted printer certificate/CA bundle. |
+| AMS_MQTT_TLS_CHECK_HOSTNAME | true | Verify IP identity by default. With certificate verification enabled, false requires a dedicated CA file. |
+| AMS_MQTT_TLS_LEGACY_CERT | false | Explicit exception to strict X.509 extension validation; requires verified TLS and a dedicated certificate file. |
+| AMS_MQTT_STALE_SECONDS | 300 | Maximum age of an individual field in seconds, 30–3600. |
+| AMS_TEMPERATURE_UNIT | C | Display the AMS temperature in Celsius (C) or Fahrenheit (F), for all browsers using this container. The raw API temperature remains Celsius. |
+
+Example (placeholders, not a real printer):
+
+    AMS_MQTT_ENABLED=true
+    AMS_MQTT_HOST=192.168.1.100
+    AMS_MQTT_SERIAL=YOURPRINTERSERIAL
+    AMS_MQTT_ACCESS_CODE=YOURPRIVATEACCESSCODE
+    AMS_MQTT_TLS_VERIFY=true
+    AMS_MQTT_STALE_SECONDS=300
+    AMS_TEMPERATURE_UNIT=C
+
+Find the printer IP, serial and local access code in its network/device
+settings or Bambu Studio. Leave cloud mode as it is; local telemetry may work
+while cloud functionality remains enabled. Actual support depends on model,
+firmware and network policy: not guaranteed. This version does not attempt any
+authorization workaround. Never post the local access code or serial online.
+
+To use an access-code file, remove AMS_MQTT_ACCESS_CODE from env.local, create
+a private `mqtt-access-code.local` file containing only the code, uncomment
+its read-only mount in compose.yaml, and set
+`AMS_MQTT_ACCESS_CODE_FILE=/certs/mqtt-access-code`. Ensure the container's
+UID 10001 can read it without exposing it to unrelated host users. This is
+preferable to an environment variable, which Docker administrators can inspect.
+Keep env.local, certificates, access-code files and private backups outside
+source control and restrict host permissions. Do not paste full Docker inspect
+or Compose config output into issue reports; either can contain secrets.
+
+### TLS and printer identity
+
+TLS is always used. Default verification checks the certificate chain and
+the configured IP address. Some printers present a self-signed certificate
+or one without an IP subject alternative name. To preserve certificate trust,
+obtain the correct printer certificate or dedicated trusted CA through a
+trusted process, verify its identity independently, mount it read-only as shown
+in compose.yaml, and set AMS_MQTT_CA_FILE=/certs/printer-ca.pem. If that dedicated
+certificate does not match the IP address, AMS_MQTT_TLS_CHECK_HOSTNAME=false
+is an explicit exception; chain validation remains enabled, but names are no
+longer checked. Do not use a general-purpose CA bundle with that exception.
+
+#### Tested secure setup using Bambu Studio's installed CA
+
+For the original P1S/AMS tested with Python 3.13, the printer certificate's
+common name was its serial number, not the IP. The following steps use
+Bambu Studio's installed CA bundle to verify the specific printer and then
+trust its individual certificate. Run from the AMS-Touch project on the host.
+Replace the placeholders with local values; do not include your secrets in
+a public issue or example.
+
+1. Locate the installed Bambu Studio public CA bundle (container name may vary):
+
+       docker exec bambustudio sh -c 'find /opt /usr/share /config -type f -name printer.cer 2>/dev/null'
+       docker cp bambustudio:/opt/bambustudio/resources/cert/printer.cer ./printer-ca.pem
+
+   Use the actual returned path if different. The path above is the tested
+   LinuxServer container layout.
+
+2. Verify the printer's certificate using the trusted bundle and serial.
+   Only continue on successful verification; verify your printer identifiers
+   independently from its device settings.
+
+       PRINTER_IP=192.168.1.100
+       PRINTER_SERIAL=YOURPRINTERSERIAL
+       timeout 10 openssl s_client -connect "$PRINTER_IP:8883" \
+         -CAfile printer-ca.pem -verify_hostname "$PRINTER_SERIAL" \
+         -verify_return_error -brief </dev/null
+       timeout 10 openssl s_client -connect "$PRINTER_IP:8883" </dev/null 2>/dev/null \
+         | openssl x509 -out printer-leaf.pem
+       openssl verify -CAfile printer-ca.pem -verify_hostname "$PRINTER_SERIAL" printer-leaf.pem
+
+   Expect printer-leaf.pem: OK. Keep the bundle and leaf file private to the
+   host project in the sense of avoiding accidental distribution or changes;
+   they are public certificates, not private keys.
+
+3. The non-root application (UID 10001) needs read access to the leaf
+   certificate. Set `chmod 644 printer-leaf.pem`. Keep write access limited
+   to the host administrator. Mount exactly the validated leaf certificate
+   read-only under the existing service's volumes in compose.yaml:
+
+       - ./printer-leaf.pem:/certs/printer-ca.pem:ro
+
+4. Set the standard MQTT fields in env.local plus:
+
+       AMS_MQTT_TLS_VERIFY=true
+       AMS_MQTT_CA_FILE=/certs/printer-ca.pem
+       AMS_MQTT_TLS_CHECK_HOSTNAME=false
+
+   This uses the specific verified leaf as trust anchor, not a broad CA bundle.
+   Python 3.13 supports partial-chain trust. If its strict X.509 checks reject
+   older certificate extensions (e.g. missing CA key usage), use the tested,
+   explicit compatibility setting only with the verified dedicated certificate:
+
+       AMS_MQTT_TLS_LEGACY_CERT=true
+
+   This disables the strict extension-validation flag, **not** certificate
+   validation or TLS encryption. It is never automatically enabled. A changed
+   or renewed printer certificate must be verified again and replaced
+   intentionally; do not download a replacement blindly. Recreate the service.
+
+   A permission error at startup is not an authentication failure: check the
+   public certificate mount and file mode before changing the access code.
+   A connected/subscribed client can take a minute or longer to receive useful
+   unsolicited AMS fields.
+
+For a temporary test on an isolated, trusted printer LAN, a user may
+explicitly set AMS_MQTT_TLS_VERIFY=false (omit AMS_MQTT_CA_FILE). This keeps
+encryption but disables both certificate and identity validation. It **does
+not protect against a malicious impersonating endpoint or man-in-the-middle**;
+the access code could be exposed. It is never the default or an automatic
+fallback. Prefer verified TLS, trusted network isolation, and restrict the
+container's egress to the intended printer address. Do not expose the local
+printer MQTT port or AMS-Touch WebUI to the Internet.
+
+## Data and availability
+
+The original single AMS is matched by ID 0 in the report's
+`print.ams.ams` array. Only these fields are extracted:
+- `humidity_raw`: actual relative humidity percent, 0–100 inclusive.
+- `humidity`: firmware-reported ordinal index 1–5, mapped as 5=A, 4=B, 3=C, 2=D, 1=E for the original AMS. Invalid or missing index is never inferred from RH.
+- `temp`: internal AMS temperature in degrees Celsius, accepted only over
+  a conservative 0 to 100 range.
+
+Numeric strings and numbers are accepted. Non-finite values, unsupported
+sentinels outside those ranges and malformed field values are rejected.
+A missing field does not overwrite a fresh value because reports may be
+incremental; each field has an independent age measured from local receipt.
+The ordinal `humidity` is not converted to percent or used as a fallback. The grade is drawn as text over our original droplet, never as a copied Studio asset.
+There is no estimation or fabricated data, and multiple-AMS support is not
+included. The droplet is original AMS-Touch SVG artwork; the fill height
+tracks relative humidity and is not a reproduction of the Studio grade icon.
+
+**Last Reading** is a third dashboard metric, beside humidity and temperature on wide compact displays. It displays the date and time of the last valid field received, in
+the browser local timezone. When field receipt times differ, the most recent appears as the main date/time and each field is labeled separately underneath (RH, Temp, Grade). Browser polls, retained messages, malformed or
+invalid values, and connection activity do not advance the timestamp. The last
+valid receipt time remains visible when disconnected or stale, while numbers
+and the grade disappear as appropriate. Receipt history resets on restart.
+It is not a sensor acquisition timestamp or a guarantee of accuracy.
+
+The browser polls the AMS-Touch state API approximately once per second while active.
+The MQTT subscription receives unsolicited reports continuously; the printer decides
+when to include AMS readings, with no fixed reporting interval promised. A new valid
+field updates its receipt timestamp even if its numeric value has not changed.
+The default five-minute expiry applies to each field separately, not to a polling
+interval. The dashboard need not be open for the container to receive reports.
+
+To display Fahrenheit, set `AMS_TEMPERATURE_UNIT=F` in your existing
+`env.local` and recreate the AMS-Touch container (a simple restart will not reload
+Compose environment variables). Use `C` for Celsius. The default is C; values are
+case-insensitive, and an invalid value falls back to C with a startup warning.
+The browser uses one decimal place; for example, 27.6 °C is 81.7 °F. This only
+changes display formatting, not sensor data, MQTT, freshness or GUI operations.
+
+The existing browser poll updates readings without rebuilding slot cards
+or affecting assignments. The panel appears above slots on the overview;
+it is hidden while editing a slot. A missing/invalid/stale reading displays
+an em dash. The panel indicates connection/setup failure, waiting, or stale
+data. During initial loading, reconnect or expiry the full panel displays a prominent status and waiting indicator rather than empty readings; error states do not show a loading animation. Previous valid receipt dates remain visible. Retained MQTT reports are ignored because their measurement age is
+unknown. Disconnect clears both readings immediately, even if they were
+recent. After reconnect, fresh unsolicited reports are required. No persisted
+readings survive restart. The age limit reflects receipt time, not sensor
+sample time, because the report does not necessarily include a sensor timestamp.
+
+If the printer publishes only changes, a quiet sensor may become stale even
+while the connection is healthy. Adjust the expiry if appropriate; the app
+will never send a request to force a reading. Missing or stale measurements
+are not evidence of low humidity, idle printer, or permission to edit.
+
+## Troubleshooting and validation
+
+1. Upgrade using DEPLOYMENT.md and test with MQTT disabled first. Existing
+   port, data, catalog, GUI workflow and startup behavior should be unchanged.
+2. Configure the variables and recreate only AMS-Touch from its existing
+   Compose project. For live-follow setups use the same existing host helper
+   after suspending the scheduler for the upgrade; re-enable the scheduler
+   afterward. No Bambu Studio restart is required.
+3. Open AMS-Touch on the familiar address. A waiting state should change to
+   numeric readings only when a matching fresh report arrives. Check against
+   an independent known report (or the printer UI if it exposes raw RH).
+   Compare actual percentages, not a humidity grade.
+4. Verify normal GUI read/assignment with idle confirmation. During a print,
+   simply observe telemetry; do not trigger GUI operations or force a report.
+5. With the printer idle, temporarily block only the telemetry connection
+   or use a deliberately unreachable private IP for the test. Confirm the
+   readings become unavailable and GUI operations remain unaffected if
+   Studio is still connected. Restore the correct IP; expect fresh data
+   after reconnection. Also test wrong serial and missing credentials.
+6. Disable the option and recreate the service. Telemetry should disappear;
+   no network subscription should be created.
+
+Check `docker compose --env-file env.local logs --tail 80 ams-touch` for
+sanitized configuration messages. For connection failure, check private IP,
+access code, certificate trust and firewall reachability on TCP 8883; for
+waiting or stale status, check exact serial and whether unsolicited reports
+include ID 0 and humidity_raw/temp. Do not switch into LAN-only or developer
+mode merely to make this optional feature work. If firmware or hardware
+does not expose these fields, leave telemetry disabled.
+
+## References and status
+
+- Bambu Studio original AMS index display mapping: https://github.com/bambulab/BambuStudio/blob/v02.09.02.62/src/slic3r/GUI/Widgets/AMSItem.cpp#L220-L230 ; upstream level icons are 5=A and 1=E (reference only, not redistributed).
+- Bambu Studio upstream source mapping raw humidity to percentage:
+  https://github.com/bambulab/BambuStudio/blob/9d78c04efd9d0bb9354c1b7ee547a291c5d9f50e/src/slic3r/GUI/DeviceCore/DevFilaSystem.cpp
+- Community protocol documentation (unofficial, may change):
+  https://github.com/Doridian/OpenBambuAPI/blob/main/mqtt.md
+- MQTT client library: https://eclipse.dev/paho/clients/python/
+
+Live testing on the maintainer’s Unraid/P1S in cloud mode verified passive MQTT with certificate verification enabled and the explicit legacy certificate option. The original AMS returned 32% RH and temperatures around 27–28 °C, and later dashboard testing displayed the firmware grade D and last-receipt timestamp on the 1200×600 tablet. Mock tests cover stale, unavailable, and reconnect handling and Celsius/Fahrenheit conversion. Sustained printing, real reconnections, other printers and AMS variants, and full host-side regression testing remain outstanding. The feature is optional and disabled by default.

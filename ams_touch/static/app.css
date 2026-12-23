@@ -49,3 +49,89 @@ body.layout-compact{height:100vh;min-height:0;display:flex;flex-direction:column
 .layout-compact .commandbar{flex-wrap:wrap}
 .layout-compact .toolbar{flex:0 1 auto;flex-wrap:wrap;align-items:center}
 .layout-compact .idleConfirm{max-width:320px;font-size:12px}
+
+/* Optional passive telemetry is independent of the slot editor. */
+.amsTelemetry{display:flex;align-items:center;flex-wrap:wrap;gap:10px 18px;margin:6px;padding:8px 12px;border:1px solid #3b4c58;border-radius:9px;background:#1b2832}.amsTelemetry svg{flex:none}.telemetryMetric small,.telemetryMetric strong{display:block}.telemetryMetric small,.telemetryStatus{color:#a9bac6;font-size:12px}.telemetryMetric strong{font-size:19px;color:#9bd8f5}.telemetryStatus{margin-left:auto}.editing .amsTelemetry{gap:4px 10px;padding:6px}.editing .telemetryStatus{margin-left:0}.layout-compact .amsTelemetry{padding:4px 8px;margin:4px;gap:5px 12px}.layout-compact .amsTelemetry svg{height:32px;width:25px}
+
+/* Keep the compact slot editor focused on the assignment. */
+.editing .amsTelemetry{display:none}
+
+/* Receipt timestamps use the browser locale, independent of slot readback. */
+.telemetryStatus{margin-left:auto;text-align:right;min-width:0;max-width:100%}.telemetryStatus small{display:block;overflow-wrap:break-word}.telemetryStatus #telemetryReadAt{margin-top:3px}.slotSnapshotHint{grid-column:1/-1;clear:both;margin:4px 6px 8px;font-size:13px;color:#a9bac6}
+@media(max-width:600px){.telemetryStatus{flex-basis:100%;text-align:left;margin-left:0}}
+
+/* The loading state shares exactly the same outer telemetry bar as the measurements. */
+.telemetryMeasurements{display:flex;flex:1 1 100%;align-items:center;flex-wrap:wrap;gap:10px 18px;min-width:0}
+.telemetryLoading{display:flex;flex:1 1 100%;align-items:center;justify-content:center;gap:12px;min-height:42px;text-align:left;min-width:0}
+.telemetryLoadingCopy{min-width:0;text-align:center}
+.telemetryLoadingCopy strong{display:block;color:#d7edf9;font-size:17px;line-height:1.25}
+.telemetryLoadingCopy small{display:block;color:#a9bac6;font-size:12px;line-height:1.25;margin-top:3px}
+.telemetrySpinner{display:block;flex:none;width:22px;height:22px;border:3px solid #385567;border-top-color:#75c7f1;border-radius:50%;animation:telemetrySpin 1.15s linear infinite}
+@keyframes telemetrySpin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.telemetrySpinner{animation:none;border-color:#75c7f1}}
+.layout-compact .telemetryLoading{min-height:32px;gap:8px}
+.layout-compact .telemetryLoadingCopy strong{font-size:15px}
+.layout-compact .telemetryLoadingCopy small{font-size:11px}
+.layout-compact .telemetryMeasurements{gap:5px 12px}
+@media(max-width:600px){.telemetryLoading{gap:9px}.telemetryLoadingCopy strong{font-size:16px}}
+
+/* Give telemetry equal visual weight to the three dashboard metrics.
+   Use the spare horizontal space beside the slot heading on wide kiosks. */
+.dashboardHeader{min-width:0}
+.telemetryMeasurements{gap:10px 20px}
+.telemetryMeasurements .telemetryMetric{min-width:0}
+.telemetryMeasurements .telemetryMetric small{font-size:14px;line-height:1.25;color:#bccdd8}
+.telemetryMeasurements .telemetryMetric strong{font-size:23px;line-height:1.25;font-variant-numeric:tabular-nums}
+.telemetryMeasurements .receiptMetric{flex:1 1 220px;margin-left:auto}
+.telemetryMeasurements .receiptMetric #telemetryReadAt{font-size:20px;color:#d7edf9}
+.telemetryMeasurements .receiptMetric #telemetryReadDetail,.telemetryMeasurements .receiptMetric .telemetryConnection{font-size:12px;line-height:1.25;margin-top:3px;overflow-wrap:break-word}
+.telemetryMeasurements .receiptMetric #telemetryReadAt{overflow-wrap:break-word}
+.layout-compact .amsTelemetry .telemetryMeasurements svg{width:37px;height:48px}
+.layout-compact .amsTelemetry .telemetryMeasurements{gap:8px 15px}
+.layout-compact .amsTelemetry{padding:6px 10px}
+.layout-compact .telemetryLoadingCopy strong{font-size:17px}
+.layout-compact .telemetryLoadingCopy small{font-size:12px}
+@media(min-width:900px){
+ .layout-compact .dashboardHeader{display:flex;align-items:center;gap:12px;margin:0 4px 6px}
+ .layout-compact .dashboardHeader .slotHeader{display:flex;flex:1 1 160px;min-width:130px;flex-direction:column;align-items:flex-start;justify-content:center;gap:3px;margin:0}
+ .layout-compact .dashboardHeader .slotHeader h2{font-size:19px;margin:0}
+ .layout-compact .dashboardHeader .slotHeader span{font-size:13px}
+ .layout-compact .dashboardHeader .amsTelemetry{flex:0 1 760px;min-width:0;margin:0;max-width:100%}
+ .layout-compact .dashboardHeader .telemetryMeasurements .receiptMetric{flex:1 1 205px}
+ .layout-compact .editing .dashboardHeader{display:block;margin:0 0 5px}
+}
+@media(max-width:600px){
+ .telemetryMeasurements{gap:8px 12px}
+ .telemetryMeasurements .receiptMetric{flex:1 1 100%;margin-left:0}
+ .telemetryMeasurements .telemetryMetric strong{font-size:21px}
+}
+
+/* Operation navigation: shared by both modes. Preserve top controls on narrow
+   displays. Main content, including the live status, keeps its own column. */
+.workspaceContent{min-width:0;width:100%}
+@media(min-width:800px){
+ #workspace{display:flex;align-items:flex-start;gap:14px}
+ #workspace .commandbar{display:block;flex:0 0 176px;min-width:0;align-self:stretch;margin:0;padding:12px;background:#17242e;border:1px solid #344651;border-radius:10px}
+ #workspace .toolbar{display:block;margin:0}
+ #workspace .toolbar button{display:block;width:100%;min-height:48px;margin:0 0 10px;padding:8px 10px;font-size:16px;white-space:normal}
+ #workspace .idleConfirm{display:flex;align-items:flex-start;max-width:none;min-height:44px;margin:4px 0 0;padding:8px 0;font-size:14px;line-height:1.4}
+ #workspace .idleConfirm input{margin-top:2px}
+ #workspace .workspaceContent{flex:1 1 0;min-width:0;width:auto}
+ #workspace .workspaceContent #status{margin:0 0 10px}
+}
+@media(min-width:700px) and (min-height:380px){
+ .layout-compact #workspace .workspaceContent{display:flex;flex-direction:column;flex:1 1 0;min-height:0;min-width:0;overflow:hidden}
+ .layout-compact #workspace .workspaceContent #status{flex:0 0 auto;margin:0 0 5px}
+ .layout-compact #workspace .workspaceContent #setup{min-height:0;overflow-y:auto}
+}
+@media(min-width:800px) and (min-height:380px){
+ .layout-compact #workspace{flex-direction:row;align-items:stretch;gap:10px}
+ .layout-compact #workspace .commandbar{flex-basis:164px;padding:10px;overflow-y:auto}
+ .layout-compact #workspace .toolbar button{min-height:48px;font-size:15px}
+ .layout-compact #workspace .idleConfirm{font-size:13px}
+ /* Let the header wrap naturally when the navigation consumes tablet width. */
+ .layout-compact .dashboardHeader{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:4px 4px 6px}
+ .layout-compact .dashboardHeader .slotHeader{flex:1 0 130px;margin:0}
+ .layout-compact .dashboardHeader .amsTelemetry{flex:1 1 600px;margin:0}
+ .layout-compact .editing .dashboardHeader{display:block}
+}

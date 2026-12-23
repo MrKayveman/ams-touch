@@ -5,13 +5,17 @@
 - Manufacturer-first navigation, color suggestions, local display preferences.
 - Source build, documentation, known limits and test suite.
 
+## v0.1.3
+- Optional read-only LAN MQTT humidity percentage, grade, temperature and last-receipt timestamps for the original AMS ([#14](https://github.com/MrKayveman/ams-touch/issues/14)); verified live on the maintainer’s P1S in cloud mode.
+- Celsius/Fahrenheit selection in initial configuration and touch-friendly dashboard/sidebar.
+
 ## Next
 - Validate the v0.1.2 Unraid boot and optional live-dependency fix on a real host reboot ([#19](https://github.com/MrKayveman/ams-touch/issues/19)). Live scheduled start/stop is verified.
 - Automate installation/removal of the host-side dependency scheduler ([#20](https://github.com/MrKayveman/ams-touch/issues/20)).
 - Safe automatic startup slot reads after reliable idle detection ([#17](https://github.com/MrKayveman/ams-touch/issues/17)).
 - Reliable printer-state detection and fail-closed edit protection; retire the manual confirmation prompt only when positive idle and GUI reservation can be verified.
 - Automatic AMS refresh, idle-gated catalog synchronization, reconnection. The configurable 30-minute catalog due interval is implemented in 0.1.1; unattended idle-only catalog scans remain open ([#2](https://github.com/MrKayveman/ams-touch/issues/2)).
-- Display the actual AMS relative humidity percentage, with stale/unavailable handling ([#14](https://github.com/MrKayveman/ams-touch/issues/14)).
+- Expand telemetry validation to sustained printing, real reconnects, additional firmware and AMS models; maintain read-only semantics.
 - User-selectable favorites for frequently used filament profiles ([#15](https://github.com/MrKayveman/ams-touch/issues/15)).
 - Clone existing filament profiles before implementing creation from scratch; preserve tuning, change name, color and cost, leave original intact, verify synchronization and refresh catalog.
 - RGBA/translucent color editing and rendering.

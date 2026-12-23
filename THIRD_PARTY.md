@@ -47,6 +47,7 @@ The experimental activity detector also uses the normalized geometry and colors 
 
 ## Runtime Dependencies
 
+- Eclipse Paho MQTT Python (2.1.0; EPL-2.0 / EDL-1.0): https://github.com/eclipse-paho/paho.mqtt.python
 - OpenCV Python Headless: https://github.com/opencv/opencv-python
 - NumPy: https://numpy.org
 - Tesseract OCR (Apache-2.0): https://github.com/tesseract-ocr/tesseract

@@ -1,7 +1,7 @@
 services:
   ams-touch:
     build: .
-    image: ams-touch:0.1.2
+    image: ams-touch:0.1.3
     restart: "${AMS_RESTART_POLICY:-unless-stopped}"
     command: [serve]
     env_file: env.local
@@ -11,6 +11,9 @@ services:
       - "${AMS_DATA_DIR:-./data}:/data"
       # For a trusted local CA, uncomment and set PELORUS_CA_FILE in env.local:
       # - ./pelorus-ca.pem:/certs/pelorus-ca.pem:ro
+      # Optional MQTT certificate and access-code files (see MQTT-TELEMETRY.md):
+      # - ./printer-ca.pem:/certs/printer-ca.pem:ro
+      # - ./mqtt-access-code.local:/certs/mqtt-access-code:ro
     security_opt:
       - no-new-privileges:true
     cap_drop:

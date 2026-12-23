@@ -12,7 +12,7 @@ profiles += [{'manufacturer':'INLAND','profile':'INLAND PLA Sample '+str(i),'col
 def main():
     with sync_playwright() as pw:
         browser=pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
-        for width,height,mode in [(1024,600,'lite'),(1024,500,'lite'),(1024,600,'enhanced'),(1440,900,'enhanced'),(390,750,'lite')]:
+        for width,height,mode in [(1024,600,'lite'),(1024,500,'lite'),(1024,600,'enhanced'),(1200,600,'enhanced'),(1440,900,'enhanced'),(390,750,'lite')]:
             page=browser.new_page(viewport={'width':width,'height':height})
             page.set_default_timeout(3000)
             errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
@@ -26,6 +26,16 @@ def main():
             assert page.locator('body').get_attribute('class')=='view-'+mode
             page.locator('#displayLayout').select_option('compact')
             assert 'layout-compact' in page.locator('body').get_attribute('class')
+            nav=page.locator('.commandbar').bounding_box()
+            content=page.locator('.workspaceContent').bounding_box()
+            if width>=800:
+                assert nav['x']+nav['width']<=content['x']
+                read=page.locator('#read').bounding_box()
+                refresh=page.locator('#refresh').bounding_box()
+                assert read['y']+read['height']<=refresh['y']
+                assert read['height']>=44 and refresh['height']>=44
+            else:
+                assert nav['y']+nav['height']<=content['y']+1
             page.locator('.slot').first.click();assert page.locator('#brandChoices button').count()==9
             if width>=700:
                 assert page.locator('.dashboard').bounding_box()['x']<page.locator('#editor').bounding_box()['x']

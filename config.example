@@ -15,6 +15,9 @@ AMS_WEB_USER=admin
 AMS_WEB_PASSWORD=REPLACE_WITH_UNIQUE_12_PLUS_CHAR_PASSWORD
 # Minutes between catalog refresh due times (0 = manual only; default 30).
 AMS_CATALOG_REFRESH_MINUTES=30
+# Choose your preferred dashboard AMS temperature units at initial setup: C (Celsius) or F (Fahrenheit).
+# Applies when optional MQTT telemetry is enabled. Raw readings remain Celsius.
+AMS_TEMPERATURE_UNIT=C
 # Live-tested English X11 profile; disable if unsupported.
 AMS_KEEPALIVE=true
 AMS_TIMING=false
@@ -25,3 +28,19 @@ AMS_ALT_SELECT=true
 AMS_FAST_PROFILE=true
 AMS_ADAPTIVE_SCROLL=true
 AMS_DIRECT_SCROLL=true
+
+# Optional passive LAN MQTT telemetry. No broker or Home Assistant required.
+# Disabled by default; does not authorize GUI operations or send printer commands.
+AMS_MQTT_ENABLED=false
+# AMS_MQTT_HOST=192.168.1.100
+# AMS_MQTT_SERIAL=YOUR_PRINTER_SERIAL
+# AMS_MQTT_ACCESS_CODE=YOUR_PRIVATE_PRINTER_LAN_ACCESS_CODE
+# Alternative: AMS_MQTT_ACCESS_CODE_FILE=/certs/mqtt-access-code (read-only secret mount)
+AMS_MQTT_TLS_VERIFY=true
+# AMS_MQTT_CA_FILE=/certs/printer-ca.pem
+# For a dedicated printer certificate with no matching IP SAN, see MQTT-TELEMETRY.md:
+# AMS_MQTT_TLS_CHECK_HOSTNAME=false
+# Opt-in for verified older printer certificates lacking strict X.509 extensions:
+# AMS_MQTT_TLS_LEGACY_CERT=true
+# Optional explicitly trusted isolated LAN test: AMS_MQTT_TLS_VERIFY=false
+AMS_MQTT_STALE_SECONDS=300

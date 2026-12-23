@@ -17,6 +17,7 @@ from .catalog import scan, save_catalog
 from .colors import suggest, load_overrides, remember
 from .operations import operation_lock, OperationBusy
 from .scheduler import status, refresh_interval
+from .telemetry import Telemetry, start_from_env, temperature_unit_from_env
 
 SLOTS=('A1','A2','A3','A4')
 
@@ -40,7 +41,9 @@ def load_snapshot(path):
     return None
 
 class WebState:
-    def __init__(self, data_dir='/data', factory=Pelorus):
+    def __init__(self, data_dir='/data', factory=Pelorus, telemetry=None):
+        self.telemetry=telemetry if telemetry is not None else Telemetry()
+        self.temperature_unit=temperature_unit_from_env()
         self.data=Path(data_dir); self.factory=factory
         self.catalog=self.data/'filaments.json'; self.overrides=self.data/'colors.json'
         self.guard=threading.Lock(); self.slots=[]; self.job={'state':'idle','message':'Read AMS to begin.'}
@@ -55,7 +58,7 @@ class WebState:
         return [{'manufacturer':m,'profile':p,**suggest(m,p,overrides=overrides)} for m,ps in data.items() for p in ps]
     def snapshot(self):
         with self.guard:
-            return {'slots':list(self.slots),'cached_slots':self.cached if not self.slots else None,'job':dict(self.job),'catalog':status(self.catalog),'csrf':self.token}
+            return {'slots':list(self.slots),'cached_slots':self.cached if not self.slots else None,'job':dict(self.job),'catalog':status(self.catalog),'csrf':self.token,'telemetry':self.telemetry.snapshot(),'temperature_unit':self.temperature_unit}
     def start(self, data):
         if not isinstance(data,dict) or data.get('confirmed') is not True: raise ValueError('Confirm printer idle and reserve Bambu Studio.')
         action=data.get('action')
@@ -178,7 +181,11 @@ def serve(data_dir):
     refresh_interval() # Validate cadence before accepting requests.
     username=os.environ.get('AMS_WEB_USER','admin'); password=os.environ.get('AMS_WEB_PASSWORD','')
     if not username or ':' in username or len(password)<12: raise ValueError('Set AMS_WEB_USER and AMS_WEB_PASSWORD (12+ characters)')
-    state=WebState(data_dir)
+    state=WebState(data_dir, telemetry=start_from_env())
     server=ThreadingHTTPServer(('0.0.0.0',8080),handler_for(state,username,password))
     print('AMS-Touch LAN test WebUI listening on port 8080; HTTP only, do not expose externally.',flush=True)
-    server.serve_forever()
+    try:
+        server.serve_forever()
+    finally:
+        state.telemetry.stop()
+        server.server_close()
