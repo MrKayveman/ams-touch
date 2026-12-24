@@ -59,7 +59,7 @@ existing private `env.local` (never overwrite it with config.example).
 | AMS_MQTT_ENABLED | false | Set true to opt in. |
 | AMS_MQTT_HOST | unset | Printer's own private IPv4 address, **not** the NAS or Studio IP. Only RFC1918 IPv4 addresses accepted. |
 | AMS_MQTT_SERIAL | unset | Exact printer serial; case sensitive. |
-| AMS_MQTT_ACCESS_CODE | unset | Local printer access code, **not** Bambu account or Pelorus password. |
+| AMS_MQTT_ACCESS_CODE | unset | Local printer access code, **not** Bambu account or Pelorus password. On the P1S, find it on the printer's WLAN screen (see below). |
 | AMS_MQTT_ACCESS_CODE_FILE | unset | Alternative mounted private secret file; use instead of the preceding variable, not both. |
 | AMS_MQTT_TLS_VERIFY | true | Validate peer certificates; false is an explicit insecure compatibility option. |
 | AMS_MQTT_CA_FILE | unset | Optional path inside the container to a trusted printer certificate/CA bundle. |
@@ -78,8 +78,13 @@ Example (placeholders, not a real printer):
     AMS_MQTT_STALE_SECONDS=300
     AMS_TEMPERATURE_UNIT=C
 
-Find the printer IP, serial and local access code in its network/device
-settings or Bambu Studio. Leave cloud mode as it is; local telemetry may work
+### Find the local access code on a Bambu Lab P1S
+
+1. On the P1S's physical screen, open the **WLAN** network settings and select your connected Wi-Fi network.
+2. Select **Access Code** to display the printer's local access code.
+3. Enter the displayed code as the value of `AMS_MQTT_ACCESS_CODE` in your private `env.local` file (or put it in the optional mounted access-code file described below). Copy the code exactly, including any leading zeros.
+
+Find the printer IP and serial in its network/device settings or Bambu Studio. Leave cloud mode as it is; local telemetry may work
 while cloud functionality remains enabled. Actual support depends on model,
 firmware and network policy: not guaranteed. This version does not attempt any
 authorization workaround. Never post the local access code or serial online.
