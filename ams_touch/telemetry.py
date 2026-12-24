@@ -11,6 +11,7 @@ import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
+from .printer_status import PrinterStatus
 
 
 @dataclass(frozen=True)
@@ -130,11 +131,20 @@ class Telemetry:
         self.last_read_at = None
         self.field_read_at = {}
         self.client = None
+        self.printer = PrinterStatus()
 
     def transition(self, state):
         with self.lock:
             self.state = state
             self.values.clear()
+            self.printer.clear()
+
+    def printer_snapshot(self):
+        with self.lock:
+            result = self.printer.snapshot(self.state, self.clock())
+            if result['admission'] == 'auto' and (not self.config or not self.config.verify):
+                result['admission'] = 'manual'
+            return result
 
     def snapshot(self):
         with self.lock:
@@ -164,6 +174,7 @@ class Telemetry:
                 return
             now = self.clock()
             received = self.wall_clock().isoformat()
+            self.printer.ingest(payload, now, received)
             for key, value in values.items():
                 self.values[key] = (value, now)
                 if value is not None:

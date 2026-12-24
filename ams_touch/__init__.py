@@ -1,2 +1,2 @@
 """AMS-Touch: touch-first companion for a single original AMS."""
-__version__ = "0.1.3"
+__version__ = "0.1.4"

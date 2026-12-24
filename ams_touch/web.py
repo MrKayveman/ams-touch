@@ -18,8 +18,12 @@ from .colors import suggest, load_overrides, remember
 from .operations import operation_lock, OperationBusy
 from .scheduler import status, refresh_interval
 from .telemetry import Telemetry, start_from_env, temperature_unit_from_env
+from .activity import inspect as inspect_activity
 
 SLOTS=('A1','A2','A3','A4')
+
+class PrinterUnavailable(ValueError):
+    pass
 
 def valid_snapshot(data):
     if not isinstance(data,dict): return False
@@ -58,7 +62,17 @@ class WebState:
         return [{'manufacturer':m,'profile':p,**suggest(m,p,overrides=overrides)} for m,ps in data.items() for p in ps]
     def snapshot(self):
         with self.guard:
-            return {'slots':list(self.slots),'cached_slots':self.cached if not self.slots else None,'job':dict(self.job),'catalog':status(self.catalog),'csrf':self.token,'telemetry':self.telemetry.snapshot(),'temperature_unit':self.temperature_unit}
+            return {'slots':list(self.slots),'cached_slots':self.cached if not self.slots else None,'job':dict(self.job),'catalog':status(self.catalog),'csrf':self.token,'telemetry':self.telemetry.snapshot(),'temperature_unit':self.temperature_unit,'printer':self.telemetry.printer_snapshot()}
+    def require_available(self, data):
+        mode=data.get('idle_mode','manual')
+        if mode not in ('manual','auto'):
+            raise PrinterUnavailable('Invalid idle confirmation mode.')
+        admission=self.telemetry.printer_snapshot()['admission']
+        if admission=='blocked':
+            raise PrinterUnavailable('Printer or AMS is busy; wait until it is idle.')
+        if mode=='auto' and admission!='auto':
+            raise PrinterUnavailable('Automatic idle verification is no longer available; check printer and retry.')
+
     def start(self, data):
         if not isinstance(data,dict) or data.get('confirmed') is not True: raise ValueError('Confirm printer idle and reserve Bambu Studio.')
         action=data.get('action')
@@ -67,6 +81,7 @@ class WebState:
             if self.job['state']=='running': raise OperationBusy('A WebUI operation is already running')
             if action!='refresh' and not status(self.catalog)['last_sync']:
                 raise ValueError('Initial catalog refresh required. Refresh catalog first.')
+            self.require_available(data)
             expected=None
             if action=='assign':
                 slot=data.get('slot'); m=data.get('manufacturer'); p=data.get('profile'); color=data.get('color')
@@ -84,9 +99,10 @@ class WebState:
         with self.guard:
             self.job['message']=message
             if step is not None: self.job.update(step=step,total=total)
-    def read_all(self,client,prefix=''):
+    def read_all(self,client,prefix='',data=None):
         slots=[]
         for i,s in enumerate(SLOTS,1):
+            if data is not None: self.require_available(data)
             self.progress(prefix+'Reading '+s+'...',i,len(SLOTS)); slots.append(read_slot(client,s))
         return slots
     def run(self,data,expected):
@@ -95,22 +111,29 @@ class WebState:
             with operation_lock(self.data):
                 if action!='refresh' and not status(self.catalog)['last_sync']:
                     raise ValueError('Initial catalog refresh required')
+                self.require_available(data)
                 (self.data/'refresh-approval.json').unlink(missing_ok=True)
                 client=self.factory()
                 self.progress("Checking Bambu Studio windows and Device tab...")
                 preflight(client)
+                if inspect_activity(client).get('state') in ('running','paused','busy'):
+                    raise PrinterUnavailable('Bambu Studio shows active printing; wait until idle.')
+                self.require_available(data)
                 if action=='read':
-                    new_slots=self.read_all(client)
+                    new_slots=self.read_all(client,data=data)
                     message='All four slots read. No changes submitted.'
                 elif action=='refresh':
                     self.progress('Scanning filament catalog...')
-                    save_catalog(self.catalog,scan(client,progress=self.progress)); catalog_saved=True
+                    def scan_progress(*args, **kwargs):
+                        self.require_available(data)
+                        self.progress(*args, **kwargs)
+                    save_catalog(self.catalog,scan(client,progress=scan_progress)); catalog_saved=True
                     # Keep the same GUI lock and idle confirmation for both read-only phases.
-                    new_slots=self.read_all(client,'Catalog refreshed. ')
+                    new_slots=self.read_all(client,'Catalog refreshed. ',data=data)
                     message='Catalog refreshed and all four AMS slots read. No changes submitted.'
                 else:
                     self.progress('Checking '+data['slot']+' and applying confirmed settings...')
-                    result=assign_slot(client,data['slot'],data['manufacturer'],data['profile'],data['color'],lambda:True,expected=expected,progress=self.progress)
+                    result=assign_slot(client,data['slot'],data['manufacturer'],data['profile'],data['color'],lambda:True,expected=expected,progress=self.progress,before_commit=lambda:self.require_available(data))
                     if result['status'] not in ('no-change','verified-readback'): raise RuntimeError('Assignment not verified')
                     new_slots=[{**x,**{k:result[k] for k in ('profile','color')}} if x['slot']==data['slot'] else x for x in self.slots]
                     message='Verified '+data['slot']+'.' if result['status']=='verified-readback' else 'No change needed.'
@@ -127,6 +150,8 @@ class WebState:
             with self.guard:
                 if new_slots is not None: self.slots=new_slots
                 self.job={'state':'done','message':message,'action':action}
+        except PrinterUnavailable as exc:
+            with self.guard: self.job={'state':'error','message':str(exc)+' Read AMS again before editing.','action':action}; self.slots=[]
         except OperationBusy:
             with self.guard: self.job={'state':'error','message':'Another AMS-Touch operation is running. Read again when idle.','action':action}; self.slots=[]
         except GUIBlocked:

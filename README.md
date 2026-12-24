@@ -2,7 +2,7 @@
 
 A lightweight, touch-first control panel for changing filament profiles and colors on a Bambu Lab P1S with one original four-slot AMS. Reuse an old tablet, or use a richer dashboard on a modern computer.
 
-**v0.1.3 — AMS telemetry and tablet dashboard update.** [Latest release](https://github.com/MrKayveman/ams-touch/releases/tag/v0.1.3) · [Release notes](RELEASE-NOTES.md) · [Upgrade and rollback](DEPLOYMENT.md). Unofficial community project; not affiliated with Bambu Lab or LinuxServer.io. Tested on one printer and deployment. Not a replacement for Bambu Studio.
+**v0.1.4 — printer status and availability (development preview).** [Latest release](https://github.com/MrKayveman/ams-touch/releases/tag/v0.1.3) · [Release notes](RELEASE-NOTES.md) · [Upgrade and rollback](DEPLOYMENT.md). Unofficial community project; not affiliated with Bambu Lab or LinuxServer.io. Tested on one printer and deployment. Not a replacement for Bambu Studio.
 
 ## Why AMS-Touch?
 
@@ -39,7 +39,7 @@ The AMS Overview screenshot reflects the updated v0.1.3 dashboard. Other screens
 - Guarded automatic Device-tab navigation and recognized dialog dismissal before confirmed WebUI operations.
 - Last-known AMS slot snapshot restored read-only after restart, configurable catalog due interval, and optional same-host boot-policy or live container-state following.
 - Optional local, passive MQTT AMS humidity percentage, firmware grade, temperature (Celsius or Fahrenheit via `AMS_TEMPERATURE_UNIT`) and last reading date/time; no separate broker or Home Assistant. See [MQTT telemetry guide](MQTT-TELEMETRY.md).
-- Read-only experimental printer-activity diagnostic. Operator idle confirmation remains required.
+- Passive printer status, print progress, layer count, remaining time and advisory AMS slot mapping; fresh idle/quiescent evidence replaces the permanent checkbox. Manual confirmation remains available when MQTT cannot establish idle.
 
 ## How it works
 
@@ -48,7 +48,7 @@ Browser -> AMS-Touch container -> authenticated HTTPS Pelorus API
          -> stock LinuxServer Bambu Studio container -> connected printer
 ```
 
-AMS-Touch uses deterministic accessibility queries, visual icon detection and guarded GUI actions. No LLM service, API key, Docker socket, privileged container or additional Bambu Studio packages are needed for filament operations. Optional telemetry subscribes directly to the printer’s local MQTT report topic, without publishing any printer commands. It is off by default and never replaces the GUI path or idle confirmation. See [MQTT-TELEMETRY.md](MQTT-TELEMETRY.md) for architecture, security, credentials, configuration and limitations. Both containers must stay available; reserve the Bambu Studio GUI while an operation is running.
+AMS-Touch uses deterministic accessibility queries, visual icon detection and guarded GUI actions. No LLM service, API key, Docker socket, privileged container or additional Bambu Studio packages are needed for filament operations. Optional telemetry subscribes directly to the printer’s local MQTT report topic, without publishing any printer commands. It is off by default and never replaces the GUI path or physical filament review. See [MQTT-TELEMETRY.md](MQTT-TELEMETRY.md) for architecture, security, credentials, configuration and limitations. Both containers must stay available; reserve the Bambu Studio GUI while an operation is running.
 
 ## Compatibility
 
@@ -91,7 +91,7 @@ On an Unraid root shell, omit `sudo`. Edit `env.local` with your own host addres
 | Variable | Value |
 |---|---|
 | `AMS_TEMPERATURE_UNIT` | `C` for Celsius (default, e.g. 27.6 °C) or `F` for Fahrenheit (e.g. 81.7 °F). |
-| `AMS_MQTT_ENABLED` | `false` (default) or `true` to enable optional humidity and temperature telemetry. See [MQTT-TELEMETRY.md](MQTT-TELEMETRY.md) for the required printer credentials and certificate trust setup. |
+| `AMS_MQTT_ENABLED` | `false` (default) or `true` to enable optional humidity, temperature and printer status telemetry. See [MQTT-TELEMETRY.md](MQTT-TELEMETRY.md) for the required printer credentials and certificate trust setup. |
 
 Temperature units are a container-wide display preference only. Choose them now even if telemetry is disabled; the preference will apply whenever telemetry is enabled. To change the choice later, edit `env.local` and recreate the AMS-Touch service using your normal launch method below (a simple container restart does not reload its environment). Raw MQTT/API temperatures remain Celsius.
 
@@ -176,21 +176,21 @@ Open `http://YOUR-LAN-IP:8080/` using the configured WebUI credentials (or acces
 
 ### 4. Use the panel
 
-**Before starting setup, refreshing the catalog, reading AMS, or applying settings, confirm that the printer is idle (not printing or paused) and that Bambu Studio is reserved for AMS-Touch.** Check the inline idle/reserved-GUI acknowledgement in the operation navigation with Read AMS and Refresh catalog before each operation; it clears when the request starts. Assignments keep their separate review acknowledgement. Automatic navigation is available for recognized English toolbar layouts; the WebUI attempts Device navigation only before an operation and waits for verified AMS visibility. If readiness cannot be verified, the operation stops. The CLI diagnostics and manual CLI commands still require Device to be selected manually.
+**Before starting setup, refreshing the catalog, reading AMS, or applying settings, confirm that the printer is idle (not printing or paused) and that Bambu Studio is reserved for AMS-Touch.** With fresh verified MQTT idle and quiescent AMS evidence, click Read AMS or Refresh catalog directly. Otherwise an inline one-operation manual idle/reserved-GUI confirmation appears; known active states block operations. Assignments retain the physical filament and GUI reservation review. Automatic navigation is available for recognized English toolbar layouts; the WebUI attempts Device navigation only before an operation and waits for verified AMS visibility. If readiness cannot be verified, the operation stops. The CLI diagnostics and manual CLI commands still require Device to be selected manually.
 
 1. With the printer idle and Bambu Studio reserved, the first-run setup screen requires **Refresh filament catalog**. Confirm the printer is idle and Bambu Studio is reserved, then start the scan. Read/assign operations remain blocked during setup. A successful refresh automatically reads all four AMS slots under the same GUI lock and idle confirmation. If catalog discovery fails, correct the upstream UI and retry. If only the AMS read fails, the saved catalog is retained and Read AMS can be used to retry. Existing valid catalogs skip setup.
 2. Verify all four displayed slots. After a restart, the last complete saved snapshot (if available) is displayed with its timestamp and explicitly marked unverified. Confirm the printer is idle and click **Read AMS** before editing any slot. A failed read retains the saved snapshot but does not unlock editing. No startup GUI interaction or automatic assignment occurs. Manual WebUI catalog refresh also reads the four slots automatically.
 3. Physically load the intended, printer/AMS-compatible filament. Tap a slot, choose manufacturer and profile, and review the suggested color or choose one yourself.
-4. On Review, confirm that the printer is idle, the filament matches, and the GUI is reserved. Apply once. Wait for verified readback. Never change an active or paused print's material settings.
+4. On Review, confirm the filament matches and the GUI is reserved; also confirm idle if automatic verification is unavailable. Apply once. Wait for verified readback. Never change an active or paused print's material settings.
 5. Select **Lite** and **Compact panel** on small touchscreens if desired. These preferences do not affect other browsers.
 
 ## Optional AMS environment readings
 
-Enable the local, read-only MQTT subscriber if you want actual AMS relative humidity and temperature on the dashboard without Home Assistant. The default is disabled; existing installs need no configuration changes. This uses the printer’s own LAN MQTT endpoint, not a broker you install. See [MQTT-TELEMETRY.md](MQTT-TELEMETRY.md) before enabling it, including TLS verification and credential storage. Readings do not authorize GUI activity or prove idle status.
+Enable the local, read-only MQTT subscriber if you want actual AMS relative humidity and temperature on the dashboard without Home Assistant. The default is disabled; existing installs need no configuration changes. This uses the printer’s own LAN MQTT endpoint, not a broker you install. See [MQTT-TELEMETRY.md](MQTT-TELEMETRY.md) before enabling it, including TLS verification and credential storage. Humidity readings remain independent of printer state. Fresh printer and AMS state may authorize the idle portion of a manually initiated operation; this is not a hardware safety interlock.
 
 ## Safety and limitations
 
-- Printer idle and material compatibility must be confirmed by the operator; the experimental activity diagnostic does **not** independently authorize operations or prevent selecting all incompatible materials. Never use unattended.
+- Keep the printer idle throughout operations, reserve Bambu Studio and verify material compatibility. The MQTT check is passive and cannot guarantee exclusive printer access; the GUI diagnostic is only a secondary positive-busy veto. Never use unattended.
 - Readback is Bambu Studio's reported configuration, not independent hardware telemetry. A commit can succeed even if readback fails. If unverified or aborted, inspect Bambu Studio, resolve any dialog, read the AMS again and verify the physical spool. Do not blindly resend a write.
 - Catalog discovery relies on the upstream UI and is not guaranteed exhaustive. The catalog is marked due after the configured `AMS_CATALOG_REFRESH_MINUTES` interval from its last successful synchronization; the WebUI shows the last sync and next due time (or manual-only mode). Refresh remains manual until reliable live printer-idle detection is implemented. Do not refresh while printing or paused, and do not start a print during a scan. A due timestamp never authorizes GUI interaction by itself. The last valid catalog is retained if a scan fails.
 - The shared lock covers current AMS-Touch operations using the same local data directory; it cannot lock out manual Bambu Studio interaction or old builds. Never remove the lock file while any instance is active.
@@ -208,7 +208,7 @@ docker compose --env-file env.local logs --tail 100 ams-touch
 
 ## Roadmap
 
-See [ROADMAP.md](ROADMAP.md). Initial scope is single-AMS manual operation; automatic idle-only catalog refresh ([#2](https://github.com/MrKayveman/ams-touch/issues/2)), wider AMS telemetry compatibility (core humidity percentage and temperature implemented in 0.1.3 for the tested original AMS, [#14](https://github.com/MrKayveman/ams-touch/issues/14)), favorite filament profiles ([#15](https://github.com/MrKayveman/ams-touch/issues/15)), filament cloning, RGBA, wider printer support and registry/Unraid distribution are planned.
+See [ROADMAP.md](ROADMAP.md). Initial scope is single-AMS manual operation; automatic idle-only catalog refresh ([#2](https://github.com/MrKayveman/ams-touch/issues/2)), wider AMS telemetry compatibility (core humidity percentage and temperature implemented in 0.1.3 for the tested original AMS, [#14](https://github.com/MrKayveman/ams-touch/issues/14)), touch-friendly picker and automatically ranked frequently used profiles ([#15](https://github.com/MrKayveman/ams-touch/issues/15)), filament cloning, RGBA, wider printer support and registry/Unraid distribution are planned.
 
 ## Development
 
@@ -273,3 +273,4 @@ Thank you for supporting independent open-source development!
 ### Experimental print activity diagnostic
 
 From the running AMS-Touch container, run `docker compose --env-file env.local exec -T ams-touch python -m ams_touch activity` with Bambu Studio on Device. The read-only diagnostic uses the SVG-derived active Pause/Stop/Resume geometry and colors, and does not click controls. `running` and `paused` indicate matched icon pairs; `busy` indicates an uncertain active-control candidate; `unknown` includes disabled or absent controls, preparation, unavailable desktop, and unsupported layouts. **Unknown is not idle.** The diagnostic also attempts OCR of the current and target nozzle temperatures in the known wide Device layout. Active Pause/Stop and current temperature above 200°C give high confidence of printing; the icon pair remains active evidence at lower or unreadable temperatures. Heat alone means busy/uncertain, never idle. The diagnostic does not enable automatic catalog refresh or startup readback. See [ACTIVITY-TEST.md](ACTIVITY-TEST.md) for test instructions. It requires real-world validation, including different DPI/themes and printer states. Geometry reference: [Bambu Studio v02.09.02.62 print control SVGs](https://github.com/bambulab/BambuStudio/tree/v02.09.02.62/resources/images).
+

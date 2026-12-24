@@ -1,12 +1,11 @@
-# Optional read-only AMS telemetry (v0.1.3 internal preview)
+# Optional read-only AMS telemetry (v0.1.4 development preview)
 
 ## Why this exists
 
 AMS-Touch was created to make filament profile and color changes accessible on
 an older tablet without replacing Bambu Studio or requiring LAN-only mode.
 Bambu Studio is still the only path AMS-Touch uses to manipulate filament
-settings. Its existing GUI automation, idle confirmation, pending-settings
-verification and readback are unchanged.
+settings. GUI automation, pending-settings verification and readback remain the write path. Printer-status telemetry can now satisfy the idle portion of manual operation admission.
 
 The original AMS has a humidity sensor, but the Studio interface may display
 a qualitative indicator rather than the actual relative humidity percentage.
@@ -44,17 +43,14 @@ authorization settings. Do not disable protective firmware features to use it.
 The client runs in the existing WebUI process on a background network loop.
 It automatically reconnects with bounded backoff, re-subscribes on successful
 connection, and receives whatever reports the printer is already publishing.
-It is not part of the GUI operation lock or any automated idle-detection
-logic. The local AMS-Touch API returns only the connection status, sanitized readings (or null), the humidity grade and last
-valid receipt timestamps, never printer identifiers, credentials, other
-report fields or raw messages. No readings, messages or credentials are stored
+It does not acquire the GUI operation lock. The authenticated API returns sanitized AMS readings and printer status/progress/slot indicators, never printer identifiers, credentials, filenames or raw messages. No readings, messages or credentials are stored
 by the telemetry module. No telemetry is shared with the Internet. The
 existing host-side container dependency and shutdown behavior are unchanged.
 
 ## Configuration
 
 This feature is **off by default**, including for existing installations.
-If disabled, it makes no MQTT connection and the UI stays unchanged.
+If disabled, it makes no MQTT connection and operations use on-demand inline manual confirmation.
 Enable it only if you want the extra readings. On your Docker host, edit the
 existing private `env.local` (never overwrite it with config.example).
 
@@ -277,3 +273,50 @@ does not expose these fields, leave telemetry disabled.
 - MQTT client library: https://eclipse.dev/paho/clients/python/
 
 Live testing on the maintainer’s Unraid/P1S in cloud mode verified passive MQTT with certificate verification enabled and the explicit legacy certificate option. The original AMS returned 32% RH and temperatures around 27–28 °C, and later dashboard testing displayed the firmware grade D and last-receipt timestamp on the 1200×600 tablet. Mock tests cover stale, unavailable, and reconnect handling and Celsius/Fahrenheit conversion. Sustained printing, real reconnections, other printers and AMS variants, and full host-side regression testing remain outstanding. The feature is optional and disabled by default.
+
+## Printer status and operation admission (0.1.4 preview)
+
+The existing subscription also consumes explicitly present `gcode_state`,
+`mc_print_stage`, `stg_cur`, `mc_percent`, `mc_remaining_time`,
+`layer_num`, `total_layer_num`, `ams_status`, `ams.tray_now`,
+`ams.tray_tar`, `ams_mapping` and `ams_mapping2`. Data is memory-only.
+Status and individual numeric fields expire after 90 seconds independently
+of the humidity/temperature timeout. Deltas do not replace omitted fields;
+retained messages are ignored, disconnect clears printer data, and new jobs
+clear previous progress. Percent is printer-reported (including preparation).
+Remaining time is printer-reported minutes, not a countdown.
+
+Observed P1S states: IDLE, PREPARE, RUNNING (stage 0 observed during
+extrusion; other stages during preparation/finishing), PAUSE, FINISH and
+FAILED (manual cancellation also reports FAILED). Unknown states are not idle.
+Observed AMS movement codes 258–263 are shown as changing during active jobs;
+specific mechanical sub-stages are not inferred. Slot indices 0–3 correspond
+to A1–A4; 255 was observed when unloaded. The current tray is a selected
+filament indication, not proof of extrusion.
+
+The mapping is advisory: a valid original-AMS mapping received while a
+fresh terminal/idle state is known can be associated with the immediately
+following active job within 120 seconds. Both mapping encodings must agree
+if present. Clear mapping at terminal state, new preparation or reconnect;
+do not assume a mapping will replay mid-print. Never use it to authorize
+editing other slots. Automatic filament backup is not validated.
+
+The permanent idle checkbox is removed. A user still initiates each operation
+and must reserve Studio. Known PREPARE/RUNNING/PAUSE or fresh AMS movement
+blocks any operation. Automatic admission requires verified TLS, fresh IDLE,
+FINISH or FAILED, fresh print stage 1 and AMS status 0; FINISH/FAILED also
+require fresh tray_now=255. Missing, stale, disconnected, unsupported or
+unverified-TLS data require explicit on-demand manual verification. No
+automatic requests, queued operations, catalog refreshes, or slot writes.
+Server checks again after obtaining the GUI lock and preflight, during
+read/scan stages and before the single assignment commit; failed automatic
+verification never silently downgrades to manual. A positive busy GUI
+activity diagnostic also vetoes entry. The operator must still confirm the
+physical filament and exclusive GUI usage on Review. No MQTT report or GUI
+recognition guarantees a hardware interlock; do not start a print during
+an operation. If an operation stops before commit, inspect and close the
+unsubmitted material dialog without confirming, then read AMS again.
+
+Validation: captured single/multicolor jobs, paused/cancelled and completed
+reports informed parser tests. Live integration, stale/disconnect recovery,
+GUI classification and compact layout on the NAS remain to be tested.

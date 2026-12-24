@@ -10,6 +10,7 @@ from ams_touch.assign import UnverifiedWrite,PendingSettingsError,assign_slot
 class Web(unittest.TestCase):
     def setUp(self):
         guard=patch('ams_touch.web.preflight'); self.guard_mock=guard.start(); self.addCleanup(guard.stop)
+        activity=patch('ams_touch.web.inspect_activity',return_value={'state':'unknown'}); activity.start(); self.addCleanup(activity.stop)
         self.tmp=tempfile.TemporaryDirectory(); self.addCleanup(self.tmp.cleanup)
         self.factory=Mock(); self.state=WebState(self.tmp.name,self.factory)
         save_catalog(self.state.catalog,{'last_sync':'2026-01-01T00:00:00+00:00','manufacturers':{'INLAND':['INLAND PLA White']}})
@@ -33,6 +34,40 @@ class Web(unittest.TestCase):
     def test_reject_missing_confirm(self):
         with self.assertRaises(ValueError): self.state.start({'action':'read'})
         self.factory.assert_not_called()
+    def test_auto_and_manual_admission(self):
+        from ams_touch.telemetry import Config,Telemetry
+        t=Telemetry(Config('192.168.1.20','TESTSERIAL01','secret'))
+        t.transition('listening');self.state.telemetry=t
+        def ingest(report):
+            t.ingest(t.topic,json.dumps({'print':report}).encode())
+        with self.assertRaises(ValueError): self.state.require_available({'idle_mode':'auto'})
+        ingest({'gcode_state':'IDLE','mc_print_stage':'1','ams_status':0})
+        self.state.require_available({'idle_mode':'auto'})
+        ingest({'gcode_state':'PREPARE'})
+        for mode in ('auto','manual'):
+            with self.assertRaises(ValueError): self.state.start({'action':'read','confirmed':True,'idle_mode':mode})
+        self.factory.assert_not_called()
+        t.transition('disconnected')
+        with self.assertRaises(ValueError): self.state.require_available({'idle_mode':'auto'})
+        self.state.require_available({'idle_mode':'manual'})
+
+    @patch('ams_touch.web.assign_slot')
+    def test_commit_recheck_rejects_new_print(self,assign):
+        from ams_touch.telemetry import Config,Telemetry
+        t=Telemetry(Config('192.168.1.20','TESTSERIAL01','secret'))
+        t.transition('listening');self.state.telemetry=t
+        t.ingest(t.topic,b'{"print":{"gcode_state":"IDLE","mc_print_stage":"1","ams_status":0}}')
+        def before_commit(*args,**kwargs):
+            t.ingest(t.topic,b'{"print":{"gcode_state":"RUNNING"}}')
+            kwargs['before_commit']()
+            self.fail('commit permitted during print')
+        assign.side_effect=before_commit
+        self.state.start(dict(self.payload,idle_mode='auto'))
+        result=self.wait()
+        self.assertEqual(result['job']['state'],'error')
+        self.assertIn('busy',result['job']['message'])
+        self.assertFalse(self.state.overrides.exists())
+
     def test_reject_stale(self):
         self.payload['expected']['color']='#000000FF'
         with self.assertRaises(ValueError): self.state.start(self.payload)

@@ -307,7 +307,7 @@ def verify_after_commit(client,main,slot):
         wait_for_ready(client,main)
         return open_verification_slot(client,slot)
 
-def assign_slot(client,slot,manufacturer,profile,color,confirm,overrides=None,expected=None,progress=None):
+def assign_slot(client,slot,manufacturer,profile,color,confirm,overrides=None,expected=None,progress=None,before_commit=None):
     if slot not in ('A1','A2','A3','A4') or not manufacturer or not profile or not (color=='auto' or re.fullmatch(r'#[0-9a-fA-F]{6}',color)):
         raise ValueError('Invalid slot, manufacturer, profile or RGB color')
     notify=progress or (lambda message,step,total: None)
@@ -354,6 +354,7 @@ def assign_slot(client,slot,manufacturer,profile,color,confirm,overrides=None,ex
     print(f'Verified pending settings: {desired}',flush=True)
     point=center(buttons(client,material,3)[1])
     require_material_only(client,main,material)
+    if before_commit is not None: before_commit()
     print(f'Committing to {slot} (single attempt)...',flush=True)
     try:
         notify('Committing once; waiting for Bambu Studio…',5,6)

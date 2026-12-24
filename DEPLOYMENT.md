@@ -1,8 +1,8 @@
-# AMS-Touch 0.1.3 — deployment and release checklist
+# AMS-Touch 0.1.4 — deployment and release checklist
 
-This source release adds optional passive local MQTT telemetry to v0.1.2.
+This development preview extends v0.1.3 passive MQTT telemetry with printer status and guarded availability.
 Existing startup policy and live container-state following are unchanged. It builds the
-`ams-touch:0.1.3` local Docker image. No registry image is required.
+`ams-touch:0.1.4` local Docker image. No registry image is required.
 
 ## Existing installations: back up and upgrade
 
@@ -35,7 +35,7 @@ your usual `-p PROJECT` option on every Compose command if applicable):
 
     docker compose --env-file env.local stop ams-touch
     umask 077
-    backup="../ams-touch-pre-0.1.3-$(date +%Y%m%d-%H%M%S).tar.gz"
+    backup="../ams-touch-pre-0.1.4-$(date +%Y%m%d-%H%M%S).tar.gz"
     tar -czf "$backup" .
     # Only after the backup succeeds, extract the downloaded source
     # archive into a separate directory and copy its project files.
@@ -44,7 +44,7 @@ your usual `-p PROJECT` option on every Compose command if applicable):
     docker compose --env-file env.local build ams-touch
     docker run --rm --network none --entrypoint python \
       -v "$PWD/tests:/app/tests:ro" -v "$PWD/scripts:/app/scripts:ro" \
-      ams-touch:0.1.3 -m unittest discover -s tests -p 'test_*.py'
+      ams-touch:0.1.4 -m unittest discover -s tests -p 'test_*.py'
     # Continue only if validation passes:
     # For explicit mode only:
     docker compose --env-file env.local up -d
@@ -86,8 +86,7 @@ With the printer idle and no concurrent GUI interaction:
 - Confirm the restart configuration and, if using the helper, upstream
   startup behavior. No independent auto-start toggle or boot ordering is
   changed by the helper. Preserve old instance stopped.
-- 0.1.1 replaces the native read/refresh popup with an inline idle / reserved-GUI acknowledgement. Automatic navigation
-  removes the need to select Device manually, not the need to confirm idle.
+- 0.1.4 replaces the permanent checkbox with fresh MQTT-based idle eligibility and an inline confirmation fallback. Automatic navigation does not reserve the GUI.
   See ACTIVITY-TEST.md and ROADMAP.md.
 
 ## Optional MQTT validation
@@ -95,7 +94,7 @@ With the printer idle and no concurrent GUI interaction:
 First test with MQTT disabled; only then configure and validate one printer
 according to [MQTT-TELEMETRY.md](MQTT-TELEMETRY.md). The feature requires no
 extra container or broker, does not modify printer settings and does not
-change idle confirmation. Keep credentials private.
+publish MQTT commands. Validate automatic idle eligibility and manual inline fallback. Keep credentials private.
 
 ## Unraid dependency validation (issue #19)
 
@@ -135,7 +134,7 @@ running.
 ## Rollback
 
 If validation or a live operation fails, disable the live follower schedule
-first (if enabled), stop only the 0.1.3 service and use
+first (if enabled), stop only the 0.1.4 service and use
 the private backup. Restore the prior source, Compose and environment from
 that backup, keeping any newer data you need in a separate private copy
 before replacing it. Restore an external /data backup separately if needed.
@@ -145,7 +144,7 @@ not run two copies at once. Never blindly resend an uncertain assignment.
 ## Release scope and verification
 
 - Version file, Python __version__, local Compose tag and UI badge are
-  aligned to 0.1.3. Existing public screenshots depict RC3.
+  aligned to 0.1.4. Existing public screenshots depict prior versions.
 - #14: maintainer verified live RH/temperature on P1S/AMS in cloud mode, including the grade overlay, receipt timestamp and compact tablet sidebar. Unit selection has offline regression coverage. Extended printing/reconnect tests and wider hardware compatibility remain outstanding.
 - #19 is a prior patch target. Live following was verified on the
   maintainer's Unraid 7.4.1 host with manual reconciliation and scheduled
@@ -156,6 +155,6 @@ not run two copies at once. Never blindly resend an uncertain assignment.
 - In this preparation executor, Docker and OpenCV are unavailable. Run the
   complete real-image suite using the command above, then test on the NAS.
   Paho could not be installed here, and local Chromium could not launch;
-  telemetry parser/client mocks and Node tests passed.
+  telemetry parser/client mocks and Node tests passed; v0.1.4 mocked WebUI/first-run tests also passed with OpenCV stubbed. Real-image testing remains required.
   The host-script tests independently run with Python's standard library
   and shell utilities (`flock` included).

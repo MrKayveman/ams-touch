@@ -135,3 +135,20 @@ body.layout-compact{height:100vh;min-height:0;display:flex;flex-direction:column
  .layout-compact .dashboardHeader .amsTelemetry{flex:1 1 600px;margin:0}
  .layout-compact .editing .dashboardHeader{display:block}
 }
+
+/* Independent, advisory printer telemetry; no control commands. */
+.availability{font-size:14px;line-height:1.35;margin:10px 0;color:#a8d9ea}
+.manualApproval,.printerPanel{clear:both;background:#182832;border:1px solid #38505f;border-radius:10px;padding:12px;margin:12px 0}
+.manualApproval h3{margin:0 0 8px}.manualApproval p{margin:6px 0 12px}
+.printerHead{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.printerHead h2{font-size:17px;margin:0}.printerHead strong{font-size:21px;color:#91d9c7}.printerHead small{margin-left:auto;color:#b8ceda}
+.printerMetrics{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:10px 0}
+.printerMetrics strong{font-size:26px;color:#91d9c7}
+.printerProgress{flex:1;min-width:90px;height:10px;border-radius:8px;background:#3a4b55;overflow:hidden}
+#printerFill{height:100%;background:#48b99b;width:0}
+#printerSlots{margin:4px 0;font-size:14px;color:#b8ceda}#printerSlots:empty{display:none}
+.slot .slotPrinterBadge{display:block;font-family:inherit;font-size:12px;color:#a8e6d5;letter-spacing:0;margin-top:4px}
+.slot.printerActiveSlot{border-color:#56ddb0}.slot.printerReservedSlot{border-color:#c9a561}
+.slot.printerReservedSlot .slotPrinterBadge{color:#f0ca85}
+.layout-compact .printerPanel{margin:5px 0;padding:8px 12px}
+.layout-compact .printerMetrics{margin:4px 0}

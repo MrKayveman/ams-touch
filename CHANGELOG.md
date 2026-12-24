@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.4 — development preview
+
+- Add optional passive printer status, progress, remaining minutes, layers, selected slot and advisory job mapping (#23). Independent 90-second state/field freshness and reconnect reset; no MQTT publish.
+- Remove the permanent idle checkbox; fresh verified MQTT quiescence allows manual operation initiation, unknown/unavailable telemetry uses inline confirmation, and known activity blocks. Preserve explicit assignment review, GUI preflight, pending verification and readback. Recheck admission at start, during scans/reads and immediately before commit.
+- No mid-print slot editing, unattended refresh or startup read. Live NAS validation pending.
+
 ## 0.1.3 — 2026-12-23 — AMS telemetry and tablet dashboard
 
 - Implement optional passive local MQTT subscription for issue #14: original AMS ID 0 raw relative humidity and internal temperature. No separate broker, cloud token, publish, or request command. Default off.
