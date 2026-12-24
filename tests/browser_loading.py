@@ -69,11 +69,11 @@ def main():
             page.locator('#read').click(); page.locator('#manualProceed').click(); blocked('Reading AMS')
             respond('/api/operation', 202, '{accepted:true}')
             state({'state':'idle','message':'Stale poll'}); blocked('Reading AMS')
-            state({'state':'running','action':'read','message':'Reading A2…','step':2,'total':4}); blocked('Reading AMS')
+            state({'state':'running','action':'read','message':'Reading Slot 2…','step':2,'total':4}); blocked('Reading AMS')
             expect(page.locator('#loadingStage')).to_have_text('Stage 2 of 4')
             state({'state':'done','action':'read','message':'All four slots read.'}); expect(screen).to_be_hidden(); expect(page.locator('.slot')).to_have_count(4)
             page.locator('#refresh').click(); page.locator('#manualProceed').click(); blocked('Refreshing filament catalog'); respond('/api/operation',202,'{accepted:true}')
-            state({'state':'running','action':'refresh','message':'Catalog refreshed. Reading A1...','step':1,'total':4}); blocked('Reading AMS')
+            state({'state':'running','action':'refresh','message':'Catalog refreshed. Reading Slot 1...','step':1,'total':4}); blocked('Reading AMS')
             state({'state':'error','action':'refresh','message':'Catalog refresh failed. Retry.'}); expect(screen).to_be_hidden(); expect(page.locator('#status')).to_contain_text('failed'); expect(page.locator('#refresh')).to_be_enabled(); expect(page.locator('#idleConfirm')).to_have_count(0)
             # A lost POST response cannot cause a second write, or allow editing until a fresh read.
             page.locator('.slot').first.click();page.locator('#tabReview').click()

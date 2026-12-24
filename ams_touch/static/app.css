@@ -152,3 +152,11 @@ body.layout-compact{height:100vh;min-height:0;display:flex;flex-direction:column
 .slot.printerReservedSlot .slotPrinterBadge{color:#f0ca85}
 .layout-compact .printerPanel{margin:5px 0;padding:8px 12px}
 .layout-compact .printerMetrics{margin:4px 0}
+
+/* Touch-friendly read-only explanation; no operation is submitted. */
+.slotNotice{position:fixed;top:0;right:0;bottom:0;left:0;z-index:1000;display:flex;align-items:center;justify-content:center;background:rgba(5,12,18,.78);padding:16px;overflow:auto}
+.slotNoticeCard{width:100%;max-width:480px;max-height:100%;overflow:auto;background:#20313f;color:#edf5fa;border:1px solid #c9a561;border-radius:14px;padding:24px;box-shadow:0 12px 48px #0008}
+.slotNoticeCard h2{margin:0 0 12px;font-size:23px;color:#f0ca85}
+.slotNoticeCard p{font-size:17px;line-height:1.45;margin:0 0 20px}
+.slotNoticeCard button{width:100%;min-height:48px}
+.slot[aria-haspopup="dialog"]{cursor:pointer}

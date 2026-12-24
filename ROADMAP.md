@@ -9,14 +9,15 @@
 - Optional read-only LAN MQTT humidity percentage, grade, temperature and last-receipt timestamps for the original AMS ([#14](https://github.com/MrKayveman/ams-touch/issues/14)); verified live on the maintainer’s P1S in cloud mode.
 - Celsius/Fahrenheit selection in initial configuration and touch-friendly dashboard/sidebar.
 
-## v0.1.4 development preview
-- Read-only printer status/progress, advisory AMS mapping and automatic idle admission with inline manual fallback ([#23](https://github.com/MrKayveman/ams-touch/issues/23)); NAS and tablet validation pending.
+## v0.1.4
+- Read-only printer status/progress, advisory AMS mapping and automatic idle admission with inline manual fallback ([#23](https://github.com/MrKayveman/ams-touch/issues/23)); Slot 1–4 labels and explanatory protected-slot dialogs; maintainer verified the dashboard on FrankenNAS; detailed print/pause, reconnect and tablet regression checks remain.
+
+- Default-enabled automatic startup slot reads with verified MQTT idle gating and an existing catalog (#17); maintainer verified container startup read on FrankenNAS.
 
 ## Next
 - Validate the v0.1.2 Unraid boot and optional live-dependency fix on a real host reboot ([#19](https://github.com/MrKayveman/ams-touch/issues/19)). Live scheduled start/stop is verified.
 - Automate installation/removal of the host-side dependency scheduler ([#20](https://github.com/MrKayveman/ams-touch/issues/20)).
-- Safe automatic startup slot reads after reliable idle detection ([#17](https://github.com/MrKayveman/ams-touch/issues/17)).
-- Validate slot-level edit permissions during printing, including backup slots, missed mappings and GUI capability; keep all editing restricted during active prints until confirmed.
+- Implement slot-level edit authorization during printing: maintainer confirmed Bambu Studio permits unused-slot changes, but verify backup slots, complete mapping and reconnect/missed mapping behavior before allowing writes in AMS-Touch.
 - Automatic AMS refresh, idle-gated catalog synchronization, reconnection. The configurable 30-minute catalog due interval is implemented in 0.1.1; unattended idle-only catalog scans remain open ([#2](https://github.com/MrKayveman/ams-touch/issues/2)).
 - Expand telemetry validation to sustained printing, real reconnects, additional firmware and AMS models; maintain read-only semantics.
 - Manufacturer → material → color tiles and local automatic usage-ranked frequently used filament profiles ([#15](https://github.com/MrKayveman/ams-touch/issues/15)).

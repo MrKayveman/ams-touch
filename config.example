@@ -15,6 +15,10 @@ AMS_WEB_USER=admin
 AMS_WEB_PASSWORD=REPLACE_WITH_UNIQUE_12_PLUS_CHAR_PASSWORD
 # Minutes between catalog refresh due times (0 = manual only; default 30).
 AMS_CATALOG_REFRESH_MINUTES=30
+# One-time read-only AMS sync after container start (default true). Requires verified MQTT,
+# existing catalog and reserved Bambu Studio; waits up to 10 minutes.
+# Set false if Bambu Studio is not reserved at startup or to use manual reads.
+AMS_AUTO_READ_ON_START=true
 # Choose your preferred dashboard AMS temperature units at initial setup: C (Celsius) or F (Fahrenheit).
 # Applies when optional MQTT telemetry is enabled. Raw readings remain Celsius.
 AMS_TEMPERATURE_UNIT=C
@@ -30,7 +34,7 @@ AMS_ADAPTIVE_SCROLL=true
 AMS_DIRECT_SCROLL=true
 
 # Optional passive LAN MQTT telemetry. No broker or Home Assistant required.
-# Disabled by default; does not authorize GUI operations or send printer commands.
+# Disabled by default; never sends printer commands. Verified idle reports can authorize GUI reads.
 AMS_MQTT_ENABLED=false
 # AMS_MQTT_HOST=192.168.1.100
 # AMS_MQTT_SERIAL=YOUR_PRINTER_SERIAL

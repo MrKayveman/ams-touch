@@ -1,4 +1,4 @@
-# Optional read-only AMS telemetry (v0.1.4 development preview)
+# Optional read-only AMS telemetry (v0.1.4)
 
 ## Why this exists
 
@@ -291,7 +291,7 @@ extrusion; other stages during preparation/finishing), PAUSE, FINISH and
 FAILED (manual cancellation also reports FAILED). Unknown states are not idle.
 Observed AMS movement codes 258–263 are shown as changing during active jobs;
 specific mechanical sub-stages are not inferred. Slot indices 0–3 correspond
-to A1–A4; 255 was observed when unloaded. The current tray is a selected
+to Slots 1–4 (internal identifiers A1–A4); 255 was observed when unloaded. The current tray is a selected
 filament indication, not proof of extrusion.
 
 The mapping is advisory: a valid original-AMS mapping received while a
@@ -299,15 +299,14 @@ fresh terminal/idle state is known can be associated with the immediately
 following active job within 120 seconds. Both mapping encodings must agree
 if present. Clear mapping at terminal state, new preparation or reconnect;
 do not assume a mapping will replay mid-print. Never use it to authorize
-editing other slots. Automatic filament backup is not validated.
+editing other slots in this preview. The maintainer confirmed Bambu Studio permits unused-slot editing while printing, but AMS-Touch has not yet implemented per-slot write authorization: automatic filament backup and missed-map behavior need independent validation. Tapping a busy slot opens a local message: selected or mapped slots are described as in use or reserved for the current print, and other slots as unavailable pending safe verification. The warning does not open an editor, issue any MQTT request, or submit a GUI operation.
 
-The permanent idle checkbox is removed. A user still initiates each operation
-and must reserve Studio. Known PREPARE/RUNNING/PAUSE or fresh AMS movement
+The permanent idle checkbox is removed. Users initiate operations except for the default-enabled startup read described below, and must reserve Studio. Known PREPARE/RUNNING/PAUSE or fresh AMS movement
 blocks any operation. Automatic admission requires verified TLS, fresh IDLE,
 FINISH or FAILED, fresh print stage 1 and AMS status 0; FINISH/FAILED also
 require fresh tray_now=255. Missing, stale, disconnected, unsupported or
 unverified-TLS data require explicit on-demand manual verification. No
-automatic requests, queued operations, catalog refreshes, or slot writes.
+automatic MQTT requests, catalog refreshes, or slot writes.
 Server checks again after obtaining the GUI lock and preflight, during
 read/scan stages and before the single assignment commit; failed automatic
 verification never silently downgrades to manual. A positive busy GUI
@@ -317,6 +316,19 @@ recognition guarantees a hardware interlock; do not start a print during
 an operation. If an operation stops before commit, inspect and close the
 unsubmitted material dialog without confirming, then read AMS again.
 
+**Startup read (#17).** Enabled by default (including when omitted);
+`AMS_AUTO_READ_ON_START=false` disables it. The feature performs a single
+read-only GUI synchronization per AMS-Touch process start. It requires a
+valid saved catalog, verified TLS MQTT and fresh idle/quiescent evidence
+using the rules above. It waits for up to ten minutes without publishing
+anything to the printer or polling MQTT actively. A manual operation
+supersedes the waiting task. If no valid report arrives, MQTT is disabled,
+the GUI vetoes the operation or a read fails, manually retry when safe.
+The feature does not scan the catalog, submit settings, or run periodic
+slot reads. Reserve Studio at each startup, or explicitly disable startup reads
+in env.local and recreate the service. MQTT itself remains optional and off
+by default; without verified MQTT, automatic startup reads are skipped.
+
 Validation: captured single/multicolor jobs, paused/cancelled and completed
 reports informed parser tests. Live integration, stale/disconnect recovery,
-GUI classification and compact layout on the NAS remain to be tested.
+GUI classification and compact layout regression checks remain. The maintainer verified automatic startup reads on FrankenNAS and displayed the verified slots and stale-status manual fallback in the review screen.

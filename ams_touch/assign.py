@@ -7,7 +7,7 @@ import shlex
 from pathlib import Path
 import re
 import time
-from .slots import center, inside, focused, open_slot, close_readback, parse_settings, color_icon, SettingsUnreadable, SlotDetectionUncertain
+from .slots import center, inside, focused, open_slot, close_readback, parse_settings, color_icon, SettingsUnreadable, SlotDetectionUncertain, slot_label
 from .vision import walk
 from .gui import require_material_only, wait_for_ready, dismiss_retrieval, PrinterInfoPending
 from .timing import timed
@@ -311,7 +311,7 @@ def assign_slot(client,slot,manufacturer,profile,color,confirm,overrides=None,ex
     if slot not in ('A1','A2','A3','A4') or not manufacturer or not profile or not (color=='auto' or re.fullmatch(r'#[0-9a-fA-F]{6}',color)):
         raise ValueError('Invalid slot, manufacturer, profile or RGB color')
     notify=progress or (lambda message,step,total: None)
-    notify('Checking '+slot+' and current settings…',1,6)
+    notify('Checking '+slot_label(slot)+' and current settings…',1,6)
     with timed("Initial slot detection/open"):
         main,material,_=open_slot(client,slot)
     current,text=settings(client,material)

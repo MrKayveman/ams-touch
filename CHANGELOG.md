@@ -1,10 +1,13 @@
 # Changelog
 
-## 0.1.4 — development preview
+## 0.1.4 — 2026-12-24 — printer status and automatic startup reads
 
 - Add optional passive printer status, progress, remaining minutes, layers, selected slot and advisory job mapping (#23). Independent 90-second state/field freshness and reconnect reset; no MQTT publish.
 - Remove the permanent idle checkbox; fresh verified MQTT quiescence allows manual operation initiation, unknown/unavailable telemetry uses inline confirmation, and known activity blocks. Preserve explicit assignment review, GUI preflight, pending verification and readback. Recheck admission at start, during scans/reads and immediately before commit.
-- No mid-print slot editing, unattended refresh or startup read. Live NAS validation pending.
+- Rename user-facing slot labels to Slot 1–Slot 4; preserve existing internal identifiers and saved snapshots.
+- Tapping a protected slot displays an in-app explanation; distinguishes active/reserved slots from unknown availability without submitting an operation.
+- Add default-enabled startup Read AMS (#17), with an explicit false setting to disable: one read-only sync with verified MQTT idle/quiescent reports, an existing catalog and the ordinary GUI lock/preflight. Wait up to ten minutes, never fall back to manual authorization, and cancel the waiting startup task when a manual operation is accepted. No catalog refresh or automatic writes.
+- No mid-print slot editing or unattended catalog refresh. Internal1 passed all 197 Python tests in the maintainer’s NAS image. Internal3 passed 39 focused Python tests and the maintainer verified automatic startup reads on FrankenNAS. Full final-image regression, reconnect and wider hardware testing remain outstanding.
 
 ## 0.1.3 — 2026-12-23 — AMS telemetry and tablet dashboard
 
