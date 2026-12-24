@@ -1,7 +1,7 @@
 services:
   ams-touch:
     build: .
-    image: ams-touch:0.1.3
+    image: ams-touch:0.1.4
     restart: "${AMS_RESTART_POLICY:-unless-stopped}"
     command: [serve]
     env_file: env.local

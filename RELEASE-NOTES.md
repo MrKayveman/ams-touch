@@ -1,33 +1,31 @@
-# AMS-Touch v0.1.3 — AMS telemetry and tablet dashboard
+# AMS-Touch v0.1.4 — printer status and automatic startup reads
 
-This release adds optional AMS environment readings for
-[#14](https://github.com/MrKayveman/ams-touch/issues/14), plus a refined touch dashboard.
+Extends v0.1.3's passive MQTT subscriber with printer status and availability
+([#23](https://github.com/MrKayveman/ams-touch/issues/23)).
 
-- Actual raw relative humidity percentage and internal AMS temperature on
-  the existing dashboard, with an original SVG droplet.
-- Passive LAN MQTT report subscription integrated in AMS-Touch; no separate
-  broker or Home Assistant. Opt-in, disabled by default, no request or publish
-  commands. No change to GUI-based filament management or idle acknowledgement.
-- Certificate verification defaults on; optional local trust configuration,
-  secret-file support, independent stale handling and bounded reconnects.
-- Reports are read only in memory and sanitized before the existing authenticated
-  API exposes the measurements, actual humidity grade and last receipt timestamps. Missing readings remain unavailable.
-- Add full date/time of the last valid receipt and the firmware grade overlay on the original droplet. Correct cached-snapshot grid warning.
-- Add selectable Celsius or Fahrenheit dashboard temperature via `AMS_TEMPERATURE_UNIT`, default Celsius; explicitly choose the units during initial setup and document passive update timing.
-- Move the read/refresh controls and idle acknowledgement into a left-side operation navigation on wider screens; preserve top controls on narrow screens and both presentation modes.
-- Improve wide compact tablet layout: larger telemetry values and Last Reading as a third metric beside the slot heading.
-- Make initial loading, reconnecting, stale data and configuration errors prominent across the full telemetry banner.
-- Incorporate the opt-in legacy certificate compatibility setting successfully tested on Unraid, retaining certificate verification.
+- Printer status, progress, estimated minutes, current/total layers, selected
+  slot and advisory job mapping; no added MQTT control commands.
+- Independent freshness and missing-data handling. A mid-print reconnect
+  may not receive a job mapping; unavailable mappings never unlock slots.
+- Remove permanent idle checkbox. Fresh verified idle/quiescent printer
+  telemetry allows manually initiated reads, refreshes and assignments;
+  otherwise on-demand confirmation is required. Known activity blocks.
+- Retain GUI reservation/physical filament review, lock, preflight, pending
+  settings verification and post-submit readback. Recheck before commit.
+- Display Slot 1–Slot 4 consistently across the UI, preserving internal and saved identifiers.
+- Show a dismissible, touchscreen-friendly warning when a protected slot is tapped, distinguishing mapped/selected slots from unknown availability.
+- No slot-level mid-print editing in AMS-Touch yet (unused-slot editing in Bambu Studio was confirmed by the maintainer), unattended catalog refresh. Usage-ranked filament picker remains planned (#15).
+- Default-enabled automatic Read AMS on container start (#17): `AMS_AUTO_READ_ON_START=true`
+  waits up to ten minutes for verified idle MQTT and reads once with an existing
+  catalog and reserved Studio. Manual operations supersede a waiting read.
+  No automatic writes or catalog refresh. Omitting the setting enables it; explicitly set false to disable. No manual fallback.
 
-See [MQTT-TELEMETRY.md](MQTT-TELEMETRY.md) for the reasons, architecture,
-credentials, TLS tradeoffs, compatibility, testing, and troubleshooting.
-Follow [DEPLOYMENT.md](DEPLOYMENT.md) to preserve configuration and data.
-Image tag: ams-touch:0.1.3 (built locally from source).
+Local image: ams-touch:0.1.4. Preserve env.local, Compose customization and
+persistent data. See DEPLOYMENT.md and MQTT-TELEMETRY.md for details.
 
-## Verification and remaining work
+## Validation
 
-Live testing on the maintainer’s Unraid/P1S in cloud mode showed 32% RH, temperature around 27–28°C, humidity grade D, and last-reading timestamps in the updated compact dashboard on a 1200×600 tablet. Offline JavaScript and MQTT parser/lifecycle tests cover loading, stale fields, disconnects, read-only behavior and unit conversion. Full host-side image regression, sustained printing and real reconnect testing remain outstanding; other AMS models are not validated. The earlier v0.1.2 release's Unraid live-follow behavior remains unchanged; real reboot testing (#19) and host scheduler automation (#20) are still outstanding. #2, #15 and #17 remain open. See CHANGELOG.md for historical releases.
-
-## Install or upgrade
-
-Download the release source ZIP or clone tag v0.1.3. Preserve your existing private env.local, Compose adjustments and persistent data. Build locally using Docker Compose. For a new install, choose C or F via AMS_TEMPERATURE_UNIT while editing env.local; telemetry remains opt-in. See README.md and DEPLOYMENT.md.
+Five printer-state tests, 13 MQTT telemetry tests and all six Node UI test scripts passed (including selected/reserved/unknown/cached slot warnings and slot labels); 22 mocked WebUI/first-run tests
+passed with OpenCV stubbed. Docker, real OpenCV, real Chromium rendering
+and P1S live integration are not available in the preparation executor.
+The maintainer ran all 197 Python tests successfully in the internal1 NAS image. Internal2 passed 38 focused Python tests (including 11 new startup cases, with OpenCV stubbed), 13 MQTT tests, and six Node UI scripts. Internal3 changes startup reads to default on and passes all 39 focused Python tests, including a regression test for an omitted variable. The maintainer confirmed the default-enabled startup read worked on FrankenNAS, including the verified slot dashboard. The final image’s complete regression suite, live print/pause protection scenarios, reconnect behavior and wider hardware/layout validation remain outstanding. This release is a maintainer-approved public preview.

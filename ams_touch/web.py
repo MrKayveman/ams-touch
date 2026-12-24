@@ -6,20 +6,26 @@ import os
 import re
 import secrets
 import threading
+import time
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from .pelorus import Pelorus
 from .gui import preflight, GUIBlocked
-from .slots import read_slot
+from .slots import read_slot, slot_label
 from .assign import assign_slot, UnverifiedWrite, PendingSettingsError
 from .catalog import scan, save_catalog
 from .colors import suggest, load_overrides, remember
 from .operations import operation_lock, OperationBusy
 from .scheduler import status, refresh_interval
 from .telemetry import Telemetry, start_from_env, temperature_unit_from_env
+from .activity import inspect as inspect_activity
 
 SLOTS=('A1','A2','A3','A4')
+STARTUP_READ_TIMEOUT=600
+
+class PrinterUnavailable(ValueError):
+    pass
 
 def valid_snapshot(data):
     if not isinstance(data,dict): return False
@@ -50,6 +56,8 @@ class WebState:
         self.slot_cache=self.data/'slots.json'; self.cached=load_snapshot(self.slot_cache)
         if self.cached: self.job['message']='Saved AMS snapshot is unverified. Confirm printer idle and tap Read AMS to unlock editing.'
         self.token=secrets.token_urlsafe(32)
+        self.startup_cancel=threading.Event()
+        self.startup_started=False
     def profiles(self):
         if not status(self.catalog)['last_sync']: return []
         try: data=json.loads(self.catalog.read_text())['manufacturers']
@@ -58,15 +66,67 @@ class WebState:
         return [{'manufacturer':m,'profile':p,**suggest(m,p,overrides=overrides)} for m,ps in data.items() for p in ps]
     def snapshot(self):
         with self.guard:
-            return {'slots':list(self.slots),'cached_slots':self.cached if not self.slots else None,'job':dict(self.job),'catalog':status(self.catalog),'csrf':self.token,'telemetry':self.telemetry.snapshot(),'temperature_unit':self.temperature_unit}
-    def start(self, data):
+            return {'slots':list(self.slots),'cached_slots':self.cached if not self.slots else None,'job':dict(self.job),'catalog':status(self.catalog),'csrf':self.token,'telemetry':self.telemetry.snapshot(),'temperature_unit':self.temperature_unit,'printer':self.telemetry.printer_snapshot()}
+    def require_available(self, data):
+        mode=data.get('idle_mode','manual')
+        if mode not in ('manual','auto'):
+            raise PrinterUnavailable('Invalid idle confirmation mode.')
+        admission=self.telemetry.printer_snapshot()['admission']
+        if admission=='blocked':
+            raise PrinterUnavailable('Printer or AMS is busy; wait until it is idle.')
+        if mode=='auto' and admission!='auto':
+            raise PrinterUnavailable('Automatic idle verification is no longer available; check printer and retry.')
+
+    def begin_startup_read(self):
+        """On by default, one shot per process; never fall back to manual authorization."""
+        enabled=os.environ.get('AMS_AUTO_READ_ON_START','true').strip().lower()
+        if enabled not in ('true','false'):
+            print('Startup AMS read: invalid setting; disabled.',flush=True)
+        if enabled!='true': return None
+        with self.guard:
+            if self.startup_started or self.startup_cancel.is_set(): return None
+            self.startup_started=True
+            if not status(self.catalog)['last_sync']:
+                print('Startup AMS read: skipped; initial catalog setup required.',flush=True)
+                return None
+            if not self.telemetry.config or not self.telemetry.config.verify:
+                self.job['message']='Startup AMS read skipped: verified MQTT required. Tap Read AMS when idle.'
+                print('Startup AMS read: skipped; verified MQTT required.',flush=True)
+                return None
+            self.job['message']='Automatic startup AMS read: waiting for verified printer idle.'
+            worker=threading.Thread(target=self.wait_for_startup_read,daemon=True)
+            worker.start()
+            return worker
+
+    def wait_for_startup_read(self, timeout=STARTUP_READ_TIMEOUT, interval=2):
+        deadline=time.monotonic()+timeout
+        while not self.startup_cancel.is_set() and time.monotonic()<deadline:
+            try:
+                self.start({'action':'read','confirmed':True,'idle_mode':'auto'},startup=True)
+                print('Startup AMS read: started using verified idle evidence.',flush=True)
+                return
+            except PrinterUnavailable:
+                pass # Wait for fresh, verified idle reports.
+            except (OperationBusy,ValueError):
+                break
+            self.startup_cancel.wait(max(0,min(interval,deadline-time.monotonic())))
+        with self.guard:
+            if not self.startup_cancel.is_set() and self.job['state']=='idle':
+                self.job['message']='Startup AMS read skipped: idle not verified in time. Tap Read AMS when idle.'
+                print('Startup AMS read: skipped; idle not verified or catalog unavailable.',flush=True)
+            self.startup_cancel.set()
+
+    def start(self, data, *, startup=False):
         if not isinstance(data,dict) or data.get('confirmed') is not True: raise ValueError('Confirm printer idle and reserve Bambu Studio.')
         action=data.get('action')
         if action not in ('read','refresh','assign'): raise ValueError('Invalid operation')
         with self.guard:
+            if startup and (self.startup_cancel.is_set() or self.job['state']!='idle'):
+                raise OperationBusy('Startup read superseded by another operation')
             if self.job['state']=='running': raise OperationBusy('A WebUI operation is already running')
             if action!='refresh' and not status(self.catalog)['last_sync']:
                 raise ValueError('Initial catalog refresh required. Refresh catalog first.')
+            self.require_available(data)
             expected=None
             if action=='assign':
                 slot=data.get('slot'); m=data.get('manufacturer'); p=data.get('profile'); color=data.get('color')
@@ -76,7 +136,9 @@ class WebState:
                 if expected is None or data.get('expected')!={k:expected[k] for k in ('profile','color')}: raise ValueError('Read AMS again; selected slot is stale')
                 expected={k:expected[k] for k in ('profile','color')}
                 if not isinstance(data.get('remember',False),bool): raise ValueError('Invalid remember option')
-            self.job={'state':'running','message':'Waiting for GUI lock...','action':action}
+            # An accepted manual operation takes precedence over the startup waiter.
+            self.startup_cancel.set()
+            self.job={'state':'running','message':'Automatic startup AMS read: waiting for GUI lock...' if startup else 'Waiting for GUI lock...','action':action}
             if action=='refresh' and not status(self.catalog)['last_sync']:
                 self.job['initial_setup']=True
             threading.Thread(target=self.run,args=(dict(data),expected),daemon=True).start()
@@ -84,10 +146,12 @@ class WebState:
         with self.guard:
             self.job['message']=message
             if step is not None: self.job.update(step=step,total=total)
-    def read_all(self,client,prefix=''):
+    def read_all(self,client,prefix='',data=None):
         slots=[]
         for i,s in enumerate(SLOTS,1):
-            self.progress(prefix+'Reading '+s+'...',i,len(SLOTS)); slots.append(read_slot(client,s))
+            if data is not None: self.require_available(data)
+            self.progress(prefix+'Reading '+slot_label(s)+'...',i,len(SLOTS)); slots.append(read_slot(client,s))
+        if data is not None: self.require_available(data)
         return slots
     def run(self,data,expected):
         action=data['action']; new_slots=None; catalog_saved=False
@@ -95,25 +159,32 @@ class WebState:
             with operation_lock(self.data):
                 if action!='refresh' and not status(self.catalog)['last_sync']:
                     raise ValueError('Initial catalog refresh required')
+                self.require_available(data)
                 (self.data/'refresh-approval.json').unlink(missing_ok=True)
                 client=self.factory()
                 self.progress("Checking Bambu Studio windows and Device tab...")
                 preflight(client)
+                if inspect_activity(client).get('state') in ('running','paused','busy'):
+                    raise PrinterUnavailable('Bambu Studio shows active printing; wait until idle.')
+                self.require_available(data)
                 if action=='read':
-                    new_slots=self.read_all(client)
+                    new_slots=self.read_all(client,data=data)
                     message='All four slots read. No changes submitted.'
                 elif action=='refresh':
                     self.progress('Scanning filament catalog...')
-                    save_catalog(self.catalog,scan(client,progress=self.progress)); catalog_saved=True
+                    def scan_progress(*args, **kwargs):
+                        self.require_available(data)
+                        self.progress(*args, **kwargs)
+                    save_catalog(self.catalog,scan(client,progress=scan_progress)); catalog_saved=True
                     # Keep the same GUI lock and idle confirmation for both read-only phases.
-                    new_slots=self.read_all(client,'Catalog refreshed. ')
+                    new_slots=self.read_all(client,'Catalog refreshed. ',data=data)
                     message='Catalog refreshed and all four AMS slots read. No changes submitted.'
                 else:
-                    self.progress('Checking '+data['slot']+' and applying confirmed settings...')
-                    result=assign_slot(client,data['slot'],data['manufacturer'],data['profile'],data['color'],lambda:True,expected=expected,progress=self.progress)
+                    self.progress('Checking '+slot_label(data['slot'])+' and applying confirmed settings...')
+                    result=assign_slot(client,data['slot'],data['manufacturer'],data['profile'],data['color'],lambda:True,expected=expected,progress=self.progress,before_commit=lambda:self.require_available(data))
                     if result['status'] not in ('no-change','verified-readback'): raise RuntimeError('Assignment not verified')
                     new_slots=[{**x,**{k:result[k] for k in ('profile','color')}} if x['slot']==data['slot'] else x for x in self.slots]
-                    message='Verified '+data['slot']+'.' if result['status']=='verified-readback' else 'No change needed.'
+                    message='Verified '+slot_label(data['slot'])+'.' if result['status']=='verified-readback' else 'No change needed.'
                     if data.get('remember'):
                         try: remember(self.overrides,data['manufacturer'],data['profile'],data['color'])
                         except Exception: message+=' Color preference could not be saved.'
@@ -127,6 +198,8 @@ class WebState:
             with self.guard:
                 if new_slots is not None: self.slots=new_slots
                 self.job={'state':'done','message':message,'action':action}
+        except PrinterUnavailable as exc:
+            with self.guard: self.job={'state':'error','message':str(exc)+' Read AMS again before editing.','action':action}; self.slots=[]
         except OperationBusy:
             with self.guard: self.job={'state':'error','message':'Another AMS-Touch operation is running. Read again when idle.','action':action}; self.slots=[]
         except GUIBlocked:
@@ -185,7 +258,9 @@ def serve(data_dir):
     server=ThreadingHTTPServer(('0.0.0.0',8080),handler_for(state,username,password))
     print('AMS-Touch LAN test WebUI listening on port 8080; HTTP only, do not expose externally.',flush=True)
     try:
+        state.begin_startup_read()
         server.serve_forever()
     finally:
+        state.startup_cancel.set()
         state.telemetry.stop()
         server.server_close()

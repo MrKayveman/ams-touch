@@ -9,7 +9,7 @@ assert.match(css,/\.telemetryLoading\{[^}]*min-height:42px/,'Loading state must 
 assert.match(html,/<div class="telemetryMetric receiptMetric"><small>Last Reading<\/small><strong id="telemetryReadAt">/);
 assert.match(css,/\.layout-compact \.dashboardHeader\{display:flex/);
 assert.match(css,/\.telemetryMeasurements \.telemetryMetric strong\{font-size:23px/);
-assert.match(html,/<nav class="commandbar" aria-label="AMS operations">[\s\S]*?id="read"[\s\S]*?id="refresh"[\s\S]*?id="idleConfirm"[\s\S]*?<\/nav><div class="workspaceContent"><p id="status"/);
+assert.match(html,/<nav class="commandbar" aria-label="AMS operations">[\s\S]*?id="read"[\s\S]*?id="refresh"[\s\S]*?id="availability"[\s\S]*?<\/nav><div class="workspaceContent"><p id="status"/);
 assert.match(css,/@media\(min-width:800px\)\{\s*#workspace\{display:flex/);
 assert.match(css,/#workspace \.toolbar button\{display:block;width:100%;min-height:48px/);
 assert.match(css,/\.layout-compact #workspace\{flex-direction:row/);

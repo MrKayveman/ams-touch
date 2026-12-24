@@ -5,6 +5,10 @@ from .vision import detect, walk
 from .timing import timed
 from .gui import retrieval_dialog, PrinterInfoPending
 
+def slot_label(slot):
+    """Presentation label; internal Studio/CLI/cache identifiers stay A1–A4."""
+    return f"Slot {slot[1]}" if slot in ("A1", "A2", "A3", "A4") else "Unknown slot"
+
 def center(n):
     b=n['bounds']; return [b['x']+b['w']//2,b['y']+b['h']//2]
 
