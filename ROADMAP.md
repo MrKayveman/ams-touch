@@ -14,13 +14,18 @@
 
 - Default-enabled automatic startup slot reads with verified MQTT idle gating and an existing catalog (#17); maintainer verified container startup read on FrankenNAS.
 
-## Next
+## v0.1.5 — planned: catalog-driven touchscreen picker
+- Target [#15](https://github.com/MrKayveman/ams-touch/issues/15) for a dedicated touchscreen-focused release: large manufacturer → material/variant → labeled color tiles derived from the installed filament catalog, not hard-coded catalog entries.
+- Add a locally ranked Frequently Used shortcut based on verified successful changes; retain search, exact-profile selection, manual color overrides and safe fallback for unrecognized names/colors.
+- Make all selection, navigation, review and confirmation controls usable on the 1200 × 600 tablet. Preserve printer eligibility checks, physical filament/Studio reservation confirmation, GUI locks and verified readback.
+- Validate fresh installs, upgrades, catalog changes, desktop and tablet workflow before publishing and demonstrating the new picker.
+
+## Later / ongoing
 - Validate the v0.1.2 Unraid boot and optional live-dependency fix on a real host reboot ([#19](https://github.com/MrKayveman/ams-touch/issues/19)). Live scheduled start/stop is verified.
 - Automate installation/removal of the host-side dependency scheduler ([#20](https://github.com/MrKayveman/ams-touch/issues/20)).
 - Implement slot-level edit authorization during printing: maintainer confirmed Bambu Studio permits unused-slot changes, but verify backup slots, complete mapping and reconnect/missed mapping behavior before allowing writes in AMS-Touch.
 - Automatic AMS refresh, idle-gated catalog synchronization, reconnection. The configurable 30-minute catalog due interval is implemented in 0.1.1; unattended idle-only catalog scans remain open ([#2](https://github.com/MrKayveman/ams-touch/issues/2)).
 - Expand telemetry validation to sustained printing, real reconnects, additional firmware and AMS models; maintain read-only semantics.
-- Manufacturer → material → color tiles and local automatic usage-ranked frequently used filament profiles ([#15](https://github.com/MrKayveman/ams-touch/issues/15)).
 - Clone existing filament profiles before implementing creation from scratch; preserve tuning, change name, color and cost, leave original intact, verify synchronization and refresh catalog.
 - RGBA/translucent color editing and rendering.
 - More devices, languages, configurations and accessibility testing.
