@@ -42,6 +42,29 @@ def match_icons(gray):
     if np.ptp([h[2] for h in unique])>spacing*.15: raise RuntimeError('Edit icons not aligned')
     return unique
 
+class AMSViewportError(RuntimeError):
+    """The visible AMS viewport cannot safely support icon detection."""
+
+
+def visible_viewport(roi, output_rect, image_shape):
+    """Intersect a desktop-space viewport with the screenshot, at its actual scale."""
+    ox,oy,dw,dh=output_rect
+    ih,iw=image_shape[:2]
+    if min(dw,dh,iw,ih,roi['w'],roi['h'])<=0:
+        raise AMSViewportError('Invalid AMS viewport or display dimensions')
+    sx=iw/dw; sy=ih/dh
+    if abs(sx/sy-1)>.03:
+        raise AMSViewportError('Unexpected screenshot scaling')
+    x1=round((roi['x']-ox)*sx); y1=round((roi['y']-oy)*sy)
+    x2=round((roi['x']+roi['w']-ox)*sx); y2=round((roi['y']+roi['h']-oy)*sy)
+    raw=(x1,y1,x2,y2)
+    visible=(max(0,x1),max(0,y1),min(iw,x2),min(ih,y2))
+    a,b,c,d=visible
+    if not (0<=a<c<=iw and 0<=b<d<=ih):
+        raise AMSViewportError('AMS viewport has no visible area')
+    return visible,sx,sy,visible!=raw
+
+
 def detect(client):
     desktop=client.desktop()
     main=[w for w in desktop['windows'] if w['app_id']=='BambuStudio' and w['parent'] is None and w['focused'] and w['mapped']]
@@ -57,15 +80,24 @@ def detect(client):
     if encoded.startswith('data:'): encoded=encoded.split(',',1)[1]
     image=cv2.imdecode(np.frombuffer(base64.b64decode(encoded),np.uint8),cv2.IMREAD_COLOR)
     if image is None: raise RuntimeError('Screenshot decoding failed')
-    ox,oy,dw,dh=desktop['outputs'][0]['rect']; sx=image.shape[1]/dw; sy=image.shape[0]/dh
-    if abs(sx/sy-1)>.03: raise RuntimeError('Unexpected screenshot scaling')
-    x1=round((roi['x']-ox)*sx); y1=round((roi['y']-oy)*sy)
-    x2=round((roi['x']+roi['w']-ox)*sx); y2=round((roi['y']+roi['h']-oy)*sy)
-    if not (0<=x1<x2<=image.shape[1] and 0<=y1<y2<=image.shape[0]): raise RuntimeError('AMS viewport outside screen')
+    ox,oy,dw,dh=desktop['outputs'][0]['rect']
+    (x1,y1,x2,y2),sx,sy,clipped=visible_viewport(roi,(ox,oy,dw,dh),image.shape)
+    if clipped:
+        print('Detection: AMS viewport partially outside screen; matching only visible area.',flush=True)
     gray=cv2.cvtColor(image[y1:y2,x1:x2],cv2.COLOR_BGR2GRAY)
     slots={}
     with timed('Detection image matching'):
-        hits=match_icons(gray)
+        try:
+            hits=match_icons(gray)
+        except RuntimeError as exc:
+            if clipped:
+                raise AMSViewportError('Clipped AMS viewport: all five edit icons must be visible and aligned') from exc
+            raise
+    if clipped and (len(hits)!=5 or any(h[0]<.90 for h in hits[:4])):
+        raise AMSViewportError('Clipped AMS viewport: edit icon confidence insufficient')
     for name,(score,x,y,scale) in zip(['A1','A2','A3','A4','External'],hits):
-        slots[name]={'x':round((x+x1)/sx+ox),'y':round((y+y1)/sy+oy),'similarity':round(score,4)}
+        px=round((x+x1)/sx+ox); py=round((y+y1)/sy+oy)
+        if not (0<=x<x2-x1 and 0<=y<y2-y1 and ox<=px<ox+dw and oy<=py<oy+dh):
+            raise AMSViewportError('AMS edit icon outside visible desktop')
+        slots[name]={'x':px,'y':py,'similarity':round(score,4)}
     return desktop,wid,slots

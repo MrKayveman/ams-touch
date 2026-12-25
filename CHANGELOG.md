@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.6 — AMS viewport recovery
+
+- Fix [#25](https://github.com/MrKayveman/ams-touch/issues/25): safely intersect partially off-screen AMS viewports with screenshot bounds, preserve scaling and coordinate guards, and require all five aligned edit icons.
+- Add a specific error for unsafe viewport geometry rather than a generic Studio readiness error.
+- Opt-in automatic window fitting and virtual-display growth during preflight; choose a sufficiently large advertised mode or use native Selkies Wayland resizing on HEADLESS outputs. Derive the requested dimensions from actual geometry, never shrink the display, and require fresh verification before proceeding.
+- Both recovery switches default off; no changes to MQTT, assignment safety, persistent data, or printer firmware.
+- Maintainer confirmed the viewport fix on FrankenNAS/P1S; 86 focused mocked regression tests passed. Full real-dependency test suite and wider compositor/display compatibility remain to be validated.
+
 ## 0.1.5 — touchscreen and performance update
 
 - Catalog-driven manufacturer, material and color tiles, with exact profile variants, search, manual color and review.

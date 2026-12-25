@@ -12,6 +12,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from .pelorus import Pelorus
 from .gui import preflight, GUIBlocked
+from .vision import AMSViewportError
 from .slots import read_slot, slot_label
 from .assign import assign_slot, UnverifiedWrite, PendingSettingsError
 from .catalog import scan, save_catalog
@@ -264,7 +265,7 @@ class WebState:
                     client=self.factory()
                     self.progress("Checking Bambu Studio windows and Device tab...")
                     with timed('WebUI GUI preflight'):
-                        detection=preflight(client)
+                        detection=preflight(client,before_recovery=lambda:self.require_available(data))
                     with timed('WebUI GUI activity inspection'):
                         if os.environ.get("AMS_REUSE_PREFLIGHT_DETECTION","true").lower()=="true" and isinstance(detection,tuple) and len(detection)==3:
                             activity=inspect_activity(client,detection=detection)
@@ -325,6 +326,8 @@ class WebState:
             with self.guard: self.job={'state':'error','message':str(exc)+' Read AMS again before editing.','action':action}; self.slots=[]
         except OperationBusy:
             with self.guard: self.job={'state':'error','message':'Another AMS-Touch operation is running. Read again when idle.','action':action}; self.slots=[]
+        except AMSViewportError:
+            with self.guard: self.job={'state':'error','message':'AMS viewport or edit icons are not safely visible. Resize Bambu Studio or increase its virtual display width so all four AMS slots and the external spool edit icon are visible, then Read AMS again.','action':action}; self.slots=[]
         except GUIBlocked:
             with self.guard: self.job={'state':'error','message':'Bambu Studio not ready. Close unexpected dialogs, open Device with AMS visible, confirm printer idle and retry.','action':action}; self.slots=[]
         except PendingSettingsError:

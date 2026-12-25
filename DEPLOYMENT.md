@@ -1,8 +1,8 @@
-# AMS-Touch 0.1.5 — deployment and release checklist
+# AMS-Touch 0.1.6 — deployment and release checklist
 
-This release extends v0.1.4 with the catalog-driven touchscreen picker, local verified-use history and optional performance shortcuts. Printer admission remains guarded; all writes remain GUI-driven.
+This patch extends v0.1.5 with clipped-viewport detection and opt-in automatic GUI geometry recovery. The catalog-driven picker, local verified-use history and performance shortcuts are unchanged. Printer admission remains guarded; all writes remain GUI-driven.
 Existing startup policy and live container-state following are unchanged. It builds the
-`ams-touch:0.1.5` local Docker image. No registry image is required.
+`ams-touch:0.1.6` local Docker image. No registry image is required.
 
 ## Existing installations: back up and upgrade
 
@@ -16,14 +16,14 @@ Existing startup policy and live container-state following are unchanged. It bui
    including env.local and data, to a private location outside that directory.
    If AMS_DATA_DIR is an external path or symlink, back up its actual contents
    separately. Do not share a backup or env.local; they contain secrets.
-3. Obtain the v0.1.5 source ZIP from GitHub
+3. Obtain the v0.1.6 source ZIP from GitHub
    and extract it into a separate staging directory. Copy the project files
    from its extracted root into your existing source directory (GitHub's
    generated archive has a top-level project folder). The source contains no
    env.local, persistent data, TLS keys, private screenshots, build cache, or
    Git metadata. Do not replace env.local with config.example or overwrite
    local Compose adjustments (e.g. custom CA mounts). Update the existing
-   ams-touch image tag to ams-touch:0.1.5 while preserving local Compose overrides.
+   ams-touch image tag to ams-touch:0.1.6 while preserving local Compose overrides.
 4. Validate configuration, build, run the unit tests using the real image
    dependencies, then start the service. Existing port, restart policy and
    volume mappings come from env.local and Compose. For the optional startup
@@ -35,7 +35,7 @@ your usual `-p PROJECT` option on every Compose command if applicable):
 
     docker compose --env-file env.local stop ams-touch
     umask 077
-    backup="../ams-touch-pre-0.1.5-$(date +%Y%m%d-%H%M%S).tar.gz"
+    backup="../ams-touch-pre-0.1.6-$(date +%Y%m%d-%H%M%S).tar.gz"
     tar -czf "$backup" .
     # Only after the backup succeeds, extract the downloaded source
     # archive into a separate directory and copy its project files.
@@ -45,7 +45,7 @@ your usual `-p PROJECT` option on every Compose command if applicable):
     chmod -R a+rX tests scripts
     docker run --rm --network none --entrypoint python \
       -v "$PWD/tests:/app/tests:ro" -v "$PWD/scripts:/app/scripts:ro" \
-      ams-touch:0.1.5 -m unittest discover -s tests -p 'test_*.py'
+      ams-touch:0.1.6 -m unittest discover -s tests -p 'test_*.py'
     # Continue only if validation passes:
     # For explicit mode only:
     docker compose --env-file env.local up -d
@@ -163,7 +163,7 @@ running.
 ## Rollback
 
 If validation or a live operation fails, disable the live follower schedule
-first (if enabled), stop only the 0.1.5 service and use
+first (if enabled), stop only the 0.1.6 service and use
 the private backup. Restore the prior source, Compose and environment from
 that backup, keeping any newer data you need in a separate private copy
 before replacing it. Restore an external /data backup separately if needed.
@@ -173,7 +173,7 @@ not run two copies at once. Never blindly resend an uncertain assignment.
 ## Release scope and verification
 
 - Version file, Python __version__, local Compose tag and UI badge are
-  aligned to 0.1.5. Existing public screenshots depict prior versions.
+  aligned to 0.1.6. Existing public screenshots depict prior versions.
 - #14: maintainer verified live RH/temperature on P1S/AMS in cloud mode, including the grade overlay, receipt timestamp and compact tablet sidebar. Unit selection has offline regression coverage. Extended printing/reconnect tests and wider hardware compatibility remain outstanding.
 - #19 is a prior patch target. Live following was verified on the
   maintainer's Unraid 7.4.1 host with manual reconciliation and scheduled
@@ -351,3 +351,33 @@ normally. Look for SUCCESS: ... MQTT readback during GUI preparation and
 compare the total assignment timing. The opt-in defaults false; remove
 AMS_MQTT_SYSTEM_PRESET_DIR to disable system lookup. No extra broker, Docker
 socket, MQTT publishing or LAN-only mode required.
+
+
+## v0.1.6 viewport recovery
+
+The clipped-viewport detector is always enabled. The optional geometry recovery
+settings default to false and can be enabled separately in `env.local`:
+
+```ini
+AMS_GUI_AUTO_RECOVER_WINDOW=true
+AMS_GUI_AUTO_RESIZE_DISPLAY=true
+```
+
+Preserve the existing Compose mounts and other environment values; recreate the
+container with your normal launch method. With the printer idle and Studio
+reserved, reproduce a clipped AMS viewport. A complete MQTT Read AMS may bypass
+the GUI, so use a normal GUI-backed read or a physically correct assignment.
+The recovery log should identify window fitting or the requested virtual-display
+mode. Confirm all four slots and the external spool edit icon are freshly
+detected before any assignment. A recovery is attempted only before an operation,
+never during pending settings or readback.
+
+The native Selkies Wayland resize command and the integrated viewport fix were
+confirmed by the maintainer on FrankenNAS. The recovery adapts to the current
+display geometry and is not tied to the maintainer's desktop size. Unsupported
+compositors, multiple outputs, focus changes, unverified icons, or clients that
+override the resized desktop can still require manual intervention. Disable the
+switches and recreate if incompatible. No MQTT commands or changes to the printer
+are involved in geometry recovery. The local preparation ran 86 focused regression
+tests with OpenCV mocked; run the full suite in the actual Docker image for
+real image-processing and dependency coverage.

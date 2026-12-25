@@ -1,7 +1,8 @@
 """Conservative GUI checks; never treat desktop readiness as printer-idle telemetry."""
 import time
-from .vision import detect, walk
+from .vision import detect, walk, AMSViewportError
 from .navigation import locate_device_tab
+from .window_recovery import enabled, recover_viewport
 
 ABOUT={'About Bambu Studio','About BambuStudio'}
 INFO='Bambu Studio info'
@@ -142,12 +143,12 @@ def dismiss(client,desktop,main,window,kind):
         time.sleep(.25)
     raise GUIBlocked('Dialog did not close')
 
-def preflight(client):
+def preflight(client,before_recovery=None):
     for _ in range(5):
         desktop=client.desktop(); main,children=layout(desktop)
         if not children:
             if not main['focused']: raise GUIBlocked('Focus Bambu Studio Device tab')
-            return ensure_device(client,desktop,main['id'])
+            return ensure_device(client,desktop,main['id'],before_recovery=before_recovery)
         known=[(w,known_dialog(client,w)) for w in children]
         if any(kind is None or (w['parent']!=main['id'] and not (kind=='info' and w['parent'] is None)) for w,kind in known):
             raise GUIBlocked('Unknown blocking dialog; close it manually')
@@ -159,15 +160,20 @@ def preflight(client):
 def verify_device(client,main_id):
     try:
         detection=detect(client); _,wid,slots=detection
+    except AMSViewportError: raise
     except Exception as exc: raise GUIBlocked('Device tab or AMS not ready') from exc
     if wid!=main_id or any(slots.get(s,{}).get('similarity',0)<.90 for s in ('A1','A2','A3','A4')):
         raise GUIBlocked('Device tab or AMS not ready')
     return detection
 
-def ensure_device(client,desktop,main_id,timeout=15.0):
+def ensure_device(client,desktop,main_id,timeout=15.0,before_recovery=None):
     """Initial preflight only; never navigate during assignment/readback."""
     try:
         return verify_device(client,main_id)
+    except AMSViewportError:
+        if before_recovery is not None and (enabled('AMS_GUI_AUTO_RECOVER_WINDOW') or enabled('AMS_GUI_AUTO_RESIZE_DISPLAY')):
+            return recover_viewport(client,desktop,main_id,verify_device,before_recovery)
+        raise
     except GUIBlocked:
         pass
     if client.desktop()!=desktop:
@@ -187,6 +193,10 @@ def ensure_device(client,desktop,main_id,timeout=15.0):
             raise GUIBlocked('Bambu Studio focus or dialogs changed during Device navigation')
         try:
             detection=verify_device(client,main_id)
+        except AMSViewportError:
+            if before_recovery is not None and (enabled('AMS_GUI_AUTO_RECOVER_WINDOW') or enabled('AMS_GUI_AUTO_RESIZE_DISPLAY')):
+                return recover_viewport(client,current,main_id,verify_device,before_recovery)
+            raise
         except GUIBlocked:
             time.sleep(.5)
             continue

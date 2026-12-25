@@ -25,6 +25,11 @@ AMS_TEMPERATURE_UNIT=C
 # Live-tested English X11 profile; disable if unsupported.
 AMS_KEEPALIVE=true
 AMS_TIMING=false
+# Opt-in recovery for a failed partially off-screen viewport, before any edits.
+AMS_GUI_AUTO_RECOVER_WINDOW=false
+# Optional single-output virtual display growth: advertised modes or native Selkies
+# Wayland HEADLESS output resize. No shrinking. May change remote desktop size.
+AMS_GUI_AUTO_RESIZE_DISPLAY=false
 # Experimental faster readback: reuse fresh validated detection and settle 1.5s (false = original 3s).
 AMS_FAST_READBACK=true
 # 0.5–3.0 seconds; 1.5 is the previous live-tested value. 0.5 is experimental.

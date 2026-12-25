@@ -23,6 +23,17 @@ class Web(unittest.TestCase):
             if s['job']['state']!='running':return s
             time.sleep(.01)
         self.fail('job did not finish')
+    def test_viewport_error_preflight_is_specific_and_never_assigns(self):
+        from ams_touch.vision import AMSViewportError
+        self.guard_mock.side_effect=AMSViewportError('remote diagnostic')
+        with patch('ams_touch.web.assign_slot') as assign:
+            self.state.start(dict(self.payload))
+            result=self.wait()
+            assign.assert_not_called()
+        self.assertEqual(result['job']['state'],'error')
+        self.assertIn('AMS viewport',result['job']['message'])
+        self.assertNotIn('remote diagnostic',result['job']['message'])
+        self.assertEqual(result['slots'],[])
     def test_temperature_unit_snapshot(self):
         telemetry=Mock()
         telemetry.snapshot.return_value={'temperature_c':27.6,'status':'live'}

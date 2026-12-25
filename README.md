@@ -2,7 +2,7 @@
 
 A lightweight, touch-first control panel for changing filament profiles and colors on a Bambu Lab P1S with one original four-slot AMS. Reuse an old tablet, or use a richer dashboard on a modern computer.
 
-**v0.1.5 — touchscreen and performance update.** [Latest release](https://github.com/MrKayveman/ams-touch/releases/tag/v0.1.5) · [Release notes](RELEASE-NOTES.md) · [Upgrade and rollback](DEPLOYMENT.md). Unofficial community project; not affiliated with Bambu Lab or LinuxServer.io. Tested on one printer and deployment. Not a replacement for Bambu Studio.
+**v0.1.6 — AMS viewport recovery.** [Latest release](https://github.com/MrKayveman/ams-touch/releases/tag/v0.1.6) · [Release notes](RELEASE-NOTES.md) · [Upgrade and rollback](DEPLOYMENT.md). Unofficial community project; not affiliated with Bambu Lab or LinuxServer.io. Tested on one printer and deployment. Not a replacement for Bambu Studio.
 
 ## Why AMS-Touch?
 
@@ -221,6 +221,15 @@ docker compose --env-file env.local logs --tail 100 ams-touch
 ```
 
 **Experimental performance shortcuts:** `AMS_DIRECT_HEX_ENTRY=true` uses guarded native X11 HEX entry when all three color shortcut flags are enabled. `AMS_REUSE_PREFLIGHT_DETECTION=true` (default) reuses immediate detection only for adjacent read-only activity inspection; desktop changes force fresh detection, and writes still redetect before clicking. `AMS_MQTT_VERIFY_ASSIGNMENT=true` optionally verifies saved settings using a newly received complete, certificate-verified MQTT report after the single GUI commit click and dialog close. Requires the existing read-only preset mount and unambiguous exact profile and RGBA matching; missing, differing, stale or partial data immediately falls back to GUI readback. Both new experimental shortcuts default off. Version 0.1.5 also adds optional AMS_PROFILE_READY_POLL=true: skip fixed preset-tab/brand sleeps only when the exact unique manufacturer header and full matching catalog pane establish readiness. Timing logs explain the reason for MQTT fallback. Post-commit verification resolves only the changed slot from a newly received complete verified four-slot report; Read AMS still resolves all four. No MQTT publishing. The release optionally resolves installed system IDs from a separate read-only BBL/filament snapshot with an exact printer/nozzle compatibility setting, and optionally checks once more before opening the GUI readback dialog. See DEPLOYMENT.md.
+
+**Automatic viewport recovery (v0.1.6).** Detection can now safely use the visible portion of a clipped AMS viewport when all five edit icons remain identifiable. If the viewport is too clipped to verify, on a dedicated Bambu Studio virtual desktop optionally enable both recovery settings in your existing `env.local`:
+
+```ini
+AMS_GUI_AUTO_RECOVER_WINDOW=true
+AMS_GUI_AUTO_RESIZE_DISPLAY=true
+```
+
+Both default to false. Recreate the service to apply the settings. Window fitting and display growth are limited to initial GUI preflight, with a single recognized focused Studio window and fresh operation admission. Selkies Wayland HEADLESS displays can grow dynamically using the native Selkies resize command when no sufficiently large advertised mode exists. No hardcoded desktop resolution; no display shrinking or physical-output resize. This may change the streamed desktop size. If the compositor is unsupported or the icons cannot be freshly verified, the operation stops; resize the desktop manually and read again. See [deployment validation](DEPLOYMENT.md#v016-viewport-recovery).
 
 **If initial setup, catalog discovery, or AMS reading fails, check Bambu Studio's screen first.** Close any open dialogs (including About Bambu Studio), return to Device, and verify that one AMS plus external spool is visible and the printer is idle before retrying a read-only operation. If an assignment failed or its outcome is uncertain, inspect the current settings and read back the AMS before considering another write; do not blindly retry. For a stale browser page, refresh or clear site data. To diagnose performance set `AMS_TIMING=true` and recreate the service. The 0.1.5 fast readback defaults to a 1.5-second stable desktop interval (set AMS_READBACK_SETTLE_SECONDS=0.5 to benchmark a half-second interval; accepted range 0.5–3.0 seconds) and reuses the newly verified detection only for the immediate readback click, after rechecking desktop and confidence. Set `AMS_FAST_READBACK=false` and recreate to restore the three-second wait and separate detection. Exact pending and saved settings verification, idle checks, single-commit and no ambiguous-click replay remain mandatory. Use `AMS_ALT_HEX=false`, `AMS_ALT_SELECT=false`, `AMS_FAST_COLOR=false`, or `AMS_DIRECT_SCROLL=false` for compatibility if shortcuts or native scrolling fail. Disable experimental features before starting a new operation, not during a transaction.
 
