@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from .printer_status import PrinterStatus
+from .mqtt_slots import SlotReport
 
 
 @dataclass(frozen=True)
@@ -132,12 +133,31 @@ class Telemetry:
         self.field_read_at = {}
         self.client = None
         self.printer = PrinterStatus()
+        self.slot_report = SlotReport()
 
     def transition(self, state):
         with self.lock:
             self.state = state
             self.values.clear()
             self.printer.clear()
+            self.slot_report.clear()
+
+    def invalidate_slot_snapshot(self):
+        with self.lock:
+            self.slot_report.clear("awaiting a new complete report after invalidation")
+
+    def slot_snapshot(self):
+        with self.lock:
+            if self.state!='listening' or not self.config or not self.config.verify:
+                return None
+            return self.slot_report.snapshot(self.clock())
+
+    def slot_snapshot_diagnostic(self):
+        with self.lock:
+            if not self.config: return "telemetry disabled"
+            if not self.config.verify: return "TLS verification disabled"
+            if self.state!="listening": return "MQTT not listening"
+            return self.slot_report.diagnostic(self.clock())
 
     def printer_snapshot(self):
         with self.lock:
@@ -175,6 +195,7 @@ class Telemetry:
             now = self.clock()
             received = self.wall_clock().isoformat()
             self.printer.ingest(payload, now, received)
+            self.slot_report.ingest(payload, now, received)
             for key, value in values.items():
                 self.values[key] = (value, now)
                 if value is not None:

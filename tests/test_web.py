@@ -82,11 +82,26 @@ class Web(unittest.TestCase):
         self.assertEqual(s['job']['state'],'done'); self.assertEqual(s['slots'][0]['color'],'#F0F0F0FF')
         self.assertEqual(assign.call_args.kwargs['expected'],self.payload['expected'])
         self.assertEqual(self.state.profiles()[0]['source'],'remembered')
+        history=self.state.profiles()[0]['usage']
+        self.assertEqual([(r['color'],r['count']) for r in history],[('#F0F0F0',1)])
+        self.state.reset_usage()
+        self.assertEqual(self.state.profiles()[0]['usage'],[])
+        self.assertEqual(self.state.profiles()[0]['source'],'remembered')
+        self.assertEqual(self.state.slots[0]['color'],'#F0F0F0FF')
+
+    @patch('ams_touch.web.assign_slot')
+    def test_no_change_not_counted(self,assign):
+        self.payload['color']='#FFFFFF'
+        assign.return_value={'slot':'A1','profile':'INLAND PLA White','color':'#FFFFFFFF','status':'no-change'}
+        self.state.start(self.payload)
+        self.assertEqual(self.wait()['job']['state'],'done')
+        self.assertEqual(self.state.profiles()[0]['usage'],[])
+
     @patch('ams_touch.web.assign_slot',side_effect=UnverifiedWrite('sensitive remote error'))
     def test_uncertain(self,assign):
         self.state.start(self.payload); s=self.wait()
         self.assertEqual(s['job']['state'],'error'); self.assertEqual(s['slots'],[])
-        self.assertNotIn('sensitive',s['job']['message']); self.assertFalse(self.state.overrides.exists()); assign.assert_called_once()
+        self.assertNotIn('sensitive',s['job']['message']); self.assertFalse(self.state.overrides.exists()); self.assertFalse(self.state.usage_file.exists()); assign.assert_called_once()
     @patch('ams_touch.web.assign_slot',side_effect=PendingSettingsError('sensitive remote error'))
     def test_pending_mismatch_is_explicitly_not_committed(self,assign):
         self.state.start(self.payload); s=self.wait()
@@ -129,6 +144,13 @@ class Web(unittest.TestCase):
         self.assertEqual(exc.exception.code,403)
         with self.assertRaises(urllib.error.HTTPError) as exc:get('/api/operation',{'Authorization':auth,'Content-Type':'application/json','X-AMS-CSRF':self.state.token},b'{}')
         self.assertEqual(exc.exception.code,400)
+        headers={'Authorization':auth,'Content-Type':'application/json'}
+        with self.assertRaises(urllib.error.HTTPError) as exc:get('/api/usage/reset',headers,b'{"confirmed":true}')
+        self.assertEqual(exc.exception.code,403)
+        headers['X-AMS-CSRF']=self.state.token
+        with self.assertRaises(urllib.error.HTTPError) as exc:get('/api/usage/reset',headers,b'{}')
+        self.assertEqual(exc.exception.code,400)
+        with get('/api/usage/reset',headers,b'{"confirmed":true}') as r:self.assertEqual(json.load(r),{'reset':True})
         self.factory.assert_not_called()
 
 class StaleLive(unittest.TestCase):

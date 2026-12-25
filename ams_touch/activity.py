@@ -54,11 +54,13 @@ def classify(image):
     return {'state':state,'reason':reason,'pause_candidates':len(pauses),'stop_candidates':len(stops),'resume_candidates':len(resumes)}
 
 
-def inspect(client):
+def inspect(client,detection=None):
     """Read only: require a clear focused Device view, then inspect screenshot."""
     from .vision import detect
     try:
-        before,_,slots=detect(client)
+        if detection is not None and client.desktop()!=detection[0]:
+            detection=None
+        before,_,slots=detect(client) if detection is None else detection
         encoded=client.tool('screenshot')['image']
         if encoded.startswith('data:'): encoded=encoded.split(',',1)[1]
         image=cv2.imdecode(np.frombuffer(base64.b64decode(encoded),np.uint8),cv2.IMREAD_COLOR)

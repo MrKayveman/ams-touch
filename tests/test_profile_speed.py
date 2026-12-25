@@ -74,3 +74,56 @@ class AdaptiveProfileSpeed(unittest.TestCase):
                 select_profile(client,1,2,'INLAND','Target',text)
         self.assertEqual(client.tool.call_count,3)
         click.assert_not_called()
+
+class ReadyPolling(unittest.TestCase):
+    def tree(self,names):
+        pane={'role':'scroll pane','children':[{'role':'label','name':n,'children':[]} for n in names]}
+        return {'tree':pane}
+    @patch('ams_touch.assign.require_focus')
+    @patch('ams_touch.assign.time.sleep')
+    def test_stale_same_named_target_is_not_ready(self,sleep,focus):
+        c=Mock(); new=self.tree(['Target','Right other'])
+        c.tree.side_effect=[self.tree(['Target','Wrong other']),new]
+        t,label,pane=wait_profile_target(c,3,'Target',True,frozenset(['Target','Right other']))
+        self.assertIs(t,new); self.assertEqual(c.tree.call_count,2)
+    @patch('ams_touch.assign.require_focus')
+    @patch('ams_touch.assign.time.sleep')
+    @patch('ams_touch.assign.time.monotonic',side_effect=[0,4])
+    def test_changed_fingerprint_aborts(self,clock,sleep,focus):
+        c=Mock(); c.tree.return_value=self.tree(['Target','Wrong other'])
+        with self.assertRaisesRegex(RuntimeError,'NOT committed'):
+            wait_profile_target(c,3,'Target',True,frozenset(['Target','Right other']))
+        c.tool.assert_not_called()
+    @patch('ams_touch.assign.require_focus')
+    @patch('ams_touch.assign.time.sleep')
+    def test_wait_manufacturer_reads_until_exact(self,sleep,focus):
+        from ams_touch.assign import wait_manufacturer
+        c=Mock(); c.look.side_effect=['label "Other"\n[e1] icon','label "INLAND"\n[e2] icon']
+        self.assertEqual(wait_manufacturer(c,3,r'label "INLAND"\n\[(e\d+)\] icon'),'label "INLAND"\n[e2] icon')
+        self.assertEqual(c.look.call_count,2); c.tool.assert_not_called()
+    @patch('ams_touch.assign.require_focus')
+    def test_duplicate_manufacturer_aborts(self,focus):
+        from ams_touch.assign import wait_manufacturer
+        c=Mock(); c.look.return_value='label "INLAND"\n[e2] icon\nlabel "INLAND"\n[e3] icon'
+        with self.assertRaisesRegex(RuntimeError,'ambiguous'):
+            wait_manufacturer(c,3,r'label "INLAND"\n\[(e\d+)\] icon')
+        c.tool.assert_not_called()
+    @patch.dict('os.environ',{'AMS_PROFILE_READY_POLL':'true','AMS_FAST_PROFILE':'true'})
+    def test_both_fixed_sleeps_skipped(self):
+        from ams_touch.assign import select_profile
+        from unittest.mock import call
+        c=Mock()
+        c.look.return_value='label "Other"\n[e1] icon'
+        tab=lambda x:{'role':'panel','children':[],'bounds':{'x':x,'y':0,'w':130,'h':35},'states':{'enabled':True}}
+        c.tree.return_value={'rect':{'x':0,'y':0,'w':300,'h':400},'tree':{'role':'frame','children':[tab(0),tab(130)]}}
+        pane={'bounds':{'x':0,'y':100,'w':100,'h':100}}
+        target={'bounds':{'x':30,'y':135,'w':20,'h':10}}
+        t={'rect':{'x':0,'y':0,'w':300,'h':400}}
+        btn={'bounds':{'x':0,'y':300,'w':20,'h':10}}
+        names=frozenset(['Target','Another'])
+        with patch('ams_touch.assign.refclick') as ref,patch('ams_touch.assign.click') as click,patch('ams_touch.assign.wait_dialog',side_effect=[3,2]),patch('ams_touch.assign.wait_manufacturer',return_value='label "INLAND"\n[e2] icon') as wait,patch('ams_touch.assign.wait_profile_target',return_value=(t,target,pane)) as profiles,patch('ams_touch.assign.buttons',return_value=[btn,btn]),patch('ams_touch.assign.settings',return_value=({'profile':'Target'},'')):
+            select_profile(c,1,2,'INLAND','Target','label "Filament"\nlabel "Old"\n[e1] icon',names)
+        self.assertEqual(ref.call_args_list,[call(c,2,'e1',settle=False),call(c,3,'e2',settle=False)])
+        self.assertEqual(click.call_args_list[0],call(c,3,[195,17],settle=False))
+        profiles.assert_called_once_with(c,3,'Target',True,names)
+        wait.assert_called_once()

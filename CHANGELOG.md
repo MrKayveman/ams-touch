@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.5 — touchscreen and performance update
+
+- Catalog-driven manufacturer, material and color tiles, with exact profile variants, search, manual color and review.
+- Frequently Used manufacturer shortcut ranked by verified successful changes; local persistent history and reset.
+- Remove redundant assignment checkbox; retain explicit confirmation and manual idle fallback. Block mid-print editing.
+- Move printer status into the operations sidebar; show last known state and timestamp when stale; improve startup loading and telemetry heading alignment.
+- Restore guarded dismissal of recognized printer-information retrieval notices.
+- Faster guarded profile navigation, direct HEX entry, conditional color picker and adjacent detection reuse; configurable readback settling with conservative fallback.
+- Optional read-only MQTT slot identity mapping from custom and installed system presets; complete verified reports only, exact catalog match and GUI fallback.
+- Optional post-commit MQTT verification, including a second opportunistic check before opening GUI readback. Retain single GUI commit, exact pending verification and safe GUI fallback.
+- Add regression tests, timing diagnostics and configuration documentation. Maintainer observed 16.00–16.66s GUI assignments and 10.36s four-slot GUI read on final build. Earlier assignments took roughly 32–34s; tests used different profiles and are not a controlled benchmark. Final live assignments used GUI readback; MQTT assignment verification still needs live validation.
+
 ## 0.1.4 — 2026-12-24 — printer status and automatic startup reads
 
 - Add optional passive printer status, progress, remaining minutes, layers, selected slot and advisory job mapping (#23). Independent 90-second state/field freshness and reconnect reset; no MQTT publish.

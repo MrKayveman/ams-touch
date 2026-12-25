@@ -1,8 +1,8 @@
-# AMS-Touch 0.1.4 — deployment and release checklist
+# AMS-Touch 0.1.5 — deployment and release checklist
 
-This public preview extends v0.1.3 passive MQTT telemetry with printer status and guarded availability.
+This release extends v0.1.4 with the catalog-driven touchscreen picker, local verified-use history and optional performance shortcuts. Printer admission remains guarded; all writes remain GUI-driven.
 Existing startup policy and live container-state following are unchanged. It builds the
-`ams-touch:0.1.4` local Docker image. No registry image is required.
+`ams-touch:0.1.5` local Docker image. No registry image is required.
 
 ## Existing installations: back up and upgrade
 
@@ -16,15 +16,14 @@ Existing startup policy and live container-state following are unchanged. It bui
    including env.local and data, to a private location outside that directory.
    If AMS_DATA_DIR is an external path or symlink, back up its actual contents
    separately. Do not share a backup or env.local; they contain secrets.
-3. Download the source ZIP from the
-   [public releases page](https://github.com/MrKayveman/ams-touch/releases)
+3. Obtain the v0.1.5 source ZIP from GitHub
    and extract it into a separate staging directory. Copy the project files
    from its extracted root into your existing source directory (GitHub's
    generated archive has a top-level project folder). The source contains no
    env.local, persistent data, TLS keys, private screenshots, build cache, or
    Git metadata. Do not replace env.local with config.example or overwrite
    local Compose adjustments (e.g. custom CA mounts). Update the existing
-   ams-touch image tag to ams-touch:0.1.4 while preserving local Compose overrides.
+   ams-touch image tag to ams-touch:0.1.5 while preserving local Compose overrides.
 4. Validate configuration, build, run the unit tests using the real image
    dependencies, then start the service. Existing port, restart policy and
    volume mappings come from env.local and Compose. For the optional startup
@@ -36,7 +35,7 @@ your usual `-p PROJECT` option on every Compose command if applicable):
 
     docker compose --env-file env.local stop ams-touch
     umask 077
-    backup="../ams-touch-pre-0.1.4-$(date +%Y%m%d-%H%M%S).tar.gz"
+    backup="../ams-touch-pre-0.1.5-$(date +%Y%m%d-%H%M%S).tar.gz"
     tar -czf "$backup" .
     # Only after the backup succeeds, extract the downloaded source
     # archive into a separate directory and copy its project files.
@@ -46,7 +45,7 @@ your usual `-p PROJECT` option on every Compose command if applicable):
     chmod -R a+rX tests scripts
     docker run --rm --network none --entrypoint python \
       -v "$PWD/tests:/app/tests:ro" -v "$PWD/scripts:/app/scripts:ro" \
-      ams-touch:0.1.4 -m unittest discover -s tests -p 'test_*.py'
+      ams-touch:0.1.5 -m unittest discover -s tests -p 'test_*.py'
     # Continue only if validation passes:
     # For explicit mode only:
     docker compose --env-file env.local up -d
@@ -103,13 +102,16 @@ Automatic reads require a valid existing catalog plus verified MQTT configured
 as in MQTT-TELEMETRY.md. An existing explicit false setting stays disabled.
 
 - Restart only AMS-Touch while the printer and AMS are idle; observe the
-  waiting message followed by the ordinary four-slot read. No clicks are
+  full-page startup screen with a waiting message, followed by four-slot read progress. No clicks are
   required. Confirm all four slots become verified, the cached timestamp is
   replaced, and the catalog's last-sync timestamp does not change.
 - Restart during a print: remain in waiting state, no GUI operation.
   If idle is verified within ten minutes, the read may run once; otherwise
   manual Read AMS is required. A manual operation accepted while waiting
-  cancels the automatic attempt.
+  cancels the automatic attempt. Continue to dashboard dismisses only the
+  waiting screen for that browser; the pending automatic read still follows
+  the existing eligibility rules. Once a read starts, progress fills the page
+  until it finishes. Timeout or failure returns to the dashboard with the reason.
 - Test disabled/failed MQTT, missing initial catalog, stale reports and a
   busy/unavailable GUI: no unverified read or automatic assignment. Check
   the status banner or sanitized startup log; a failed read is not retried.
@@ -161,7 +163,7 @@ running.
 ## Rollback
 
 If validation or a live operation fails, disable the live follower schedule
-first (if enabled), stop only the 0.1.4 service and use
+first (if enabled), stop only the 0.1.5 service and use
 the private backup. Restore the prior source, Compose and environment from
 that backup, keeping any newer data you need in a separate private copy
 before replacing it. Restore an external /data backup separately if needed.
@@ -171,7 +173,7 @@ not run two copies at once. Never blindly resend an uncertain assignment.
 ## Release scope and verification
 
 - Version file, Python __version__, local Compose tag and UI badge are
-  aligned to 0.1.4. Existing public screenshots depict prior versions.
+  aligned to 0.1.5. Existing public screenshots depict prior versions.
 - #14: maintainer verified live RH/temperature on P1S/AMS in cloud mode, including the grade overlay, receipt timestamp and compact tablet sidebar. Unit selection has offline regression coverage. Extended printing/reconnect tests and wider hardware compatibility remain outstanding.
 - #19 is a prior patch target. Live following was verified on the
   maintainer's Unraid 7.4.1 host with manual reconciliation and scheduled
@@ -181,7 +183,171 @@ not run two copies at once. Never blindly resend an uncertain assignment.
 - Earlier v0.1.1 functionality (including #1, #3, #4, #5 and #13) is unchanged.
 - In this preparation executor, Docker and OpenCV are unavailable. Run the
   complete real-image suite using the command above, then test on the NAS.
-  Paho could not be installed here, and local Chromium could not launch;
+  For v0.1.5, 55 focused mocked Python tests and all six Node test scripts passed. Paho could not be installed here, and local Chromium could not launch;
   telemetry parser/client mocks and Node tests passed; v0.1.4 mocked WebUI/first-run tests also passed with OpenCV stubbed. Internal1 passed 197 tests on FrankenNAS. Internal3 includes 12 startup-read tests, including the default-enabled behavior; the maintainer confirmed the real startup read works. Repeat the full final-image suite and detailed state-transition smoke tests for subsequent deployments.
   The host-script tests independently run with Python's standard library
   and shell utilities (`flock` included).
+
+## v0.1.5 picker validation
+
+With the printer idle, try INLAND → PLA → Black (if that exact entry is in your catalog). Confirm the swatch and exact profile; no operation should run before Apply. Try a custom unknown-color entry, manual HEX, global search, back navigation and compact layout at 1200 × 600. Change a physically matching spool setting, verify Studio readback, then reopen the picker and tap Frequently Used (first manufacturer tile). Verify its dedicated ranked list leads directly to Review. With no history, it explains how the list is populated. Repeat a successful change to confirm the count increments; a no-op must not increment it. Restart the container and check that history persists. Reset history only if you want to erase it; catalog and saved colors must survive. No extra environment variable is required.
+
+### Retrieval dialog regression check
+
+With the printer idle and the known Bambu Studio info notice showing “Retrieving printer information, please try again later.”, tap Read AMS. Confirm it dismisses the notice using its named OK button or the uniquely recognized custom lower-right panel, then verifies Device and reads all four slots. Unknown or ambiguous dialogs must still stop the operation. This fallback has mocked coverage using the maintainer’s actual captured accessibility geometry; real NAS validation is pending.
+
+### One-tap assignment review
+
+When the printer is verified idle by MQTT, Review must display Confirm & apply without a checkbox. The operator must review the exact requested settings, match the physical filament and reserve Bambu Studio. On stale or unavailable telemetry, a distinct Confirm idle & apply button replaces the automatic button; tap only after independently verifying idle. No checkbox is shown. Known busy states must disable both confirmation actions, and the previous admission mode’s button cannot submit after a state change. The backend admission, GUI and verification checks are unchanged.
+
+### Printer status sidebar
+
+Check Standard and Compact panel layouts at 1200 × 600: Printer status should sit below Read AMS and Refresh catalog at the bottom of the left sidebar, remain visible when editing a slot, and keep full progress/remaining-time/layer data readable when printing. On narrow displays it appears below the top controls. If MQTT is disabled, no empty printer status card should appear.
+
+### Last-known printer state
+
+When gcode state reports stop for 90 seconds, the sidebar should show the last known valid state and its original receipt time, marked stale and not verified. Independent fresh humidity reports must not refresh printer state. On a new valid printer state report the stale marker should disappear. Reconnection clears the old printer state. Check that historical idle does not unlock automatic authorization.
+
+
+## 0.1.5 performance benchmark
+
+With the printer idle and Bambu Studio reserved, set `AMS_TIMING=true` in env.local and recreate AMS-Touch. Run the same profile/color assignment used for the baseline and compare the timestamps and TIMING lines. Check both pending settings and final Studio readback. New timings distinguish GUI preflight, activity inspection, manufacturer look/tab/expand, readback settle and slot open, total assignment workflow and four-slot read. Nested timings overlap; do not sum them twice. The first tuning pass is experimental: `AMS_FAST_READBACK=true` (default) reduces the post-commit stable desktop window from 3 to 1.5 seconds and reuses only the immediately verified detection, with fresh desktop/confidence and expected main window checks. A rejected pre-click snapshot is discarded. A recognized retrieval notice permits one conservative read-only retry, never another commit. `AMS_FAST_READBACK=false` restores 3 seconds and a separate detection; recreate after changing it. An uncertain write must be inspected and read again, never blindly resent. The final maintainer tests completed GUI assignments in 16.00 and 16.66 seconds and a four-slot GUI read in 10.36 seconds. Broader performance and reliability validation remains outstanding.
+
+
+## Experimental fast MQTT Read AMS (0.1.5)
+
+Keep the existing working GUI catalog and certificate-verified MQTT configuration. On the host, inspect Bambu Studio's /config mount with docker inspect and identify its host source. Bind only the active account's .config/BambuStudio/user/<account>/filament directory, including base, at /presets:ro in compose.yaml; do not mount the entire config, Docker socket, or credential files. Set AMS_MQTT_PRESET_DIR=/presets in env.local. Preserve any existing certificate/secret mounts and recreate AMS-Touch. Confirm the container's non-root user can read the preset files, without weakening access to unrelated configuration.
+
+When the printer is idle, click Read AMS, or restart AMS-Touch to exercise startup. If a certificate-verified report of all four original AMS slots was received within 90 seconds, and each ID resolves uniquely to an exact existing GUI catalog name with matching material/temperature, the status should say all four slots were read from verified local MQTT. Compare all four names and actual reported colors against Studio; no GUI commands should occur. If no recent complete report is available at the moment the read begins, the ordinary GUI read runs instead; partial tray reports invalidate the fast snapshot rather than merging old fields, and reconnect clears it. The GUI catalog remains authoritative and is not replaced by a file scan; derived presets without an independent filament ID are not guessed. Past MQTT snapshots are cleared around any attempted assignment so fast read needs a later report. Existing idle checks, actual GUI assignment and default post-commit GUI readback remain in force. To disable fast reads, remove or blank AMS_MQTT_PRESET_DIR and recreate the service. Keep AMS_TIMING=true for comparisons.
+
+
+### Half-second post-commit benchmark
+
+Set AMS_READBACK_SETTLE_SECONDS=0.5 in env.local and recreate AMS-Touch. The default remains 1.5 seconds, and AMS_FAST_READBACK=false overrides the setting with the original three-second wait and independent detection. The shorter interval affects only stable desktop time after the commit dialog actually disappears; no dialog timeout, focus check, pending verification, single-commit protection, or final readback is removed. A recognized retrieval notice still gets one read-only retry using three seconds. Invalid values fall back to 1.5 seconds. Compare the Readback GUI settle and detection and WebUI assignment workflow timings; the nominal additional saving is one second, not a measured result. Restore 1.5 if the printer-information retrieval notice recurs or readback fails. Timing logs also show whether Studio's post-selection color already matches the requested color; only an actual match skips the color picker.
+
+
+### Optional performance shortcuts
+
+Preserve existing working env.local and customized Compose mounts. Set the
+following in env.local and recreate AMS-Touch (do not merely restart it):
+
+```dotenv
+AMS_TIMING=true
+AMS_FAST_COLOR=true
+AMS_ALT_HEX=true
+AMS_ALT_SELECT=true
+AMS_DIRECT_HEX_ENTRY=true
+AMS_REUSE_PREFLIGHT_DETECTION=true
+AMS_MQTT_VERIFY_ASSIGNMENT=true
+```
+
+The direct HEX and MQTT assignment switches default to false. Preflight reuse
+defaults to true; set false to compare the previous independent detection.
+The direct input runs only after verified Alt+N in the focused English X11
+picker, checks window identity throughout and retains exact pending verification.
+If it fails, do not retry an ambiguous entry; inspect and close the uncommitted
+dialog, read AMS again, disable the switch and recreate if necessary.
+
+The activity check reuses only the adjacent preflight detection and obtains a
+fresh screenshot; desktop changes cause fresh detection. Initial slot opening
+and final GUI fallback retain their independent safety checks.
+
+MQTT verification requires existing verified TLS and the read-only preset mount.
+Once the dialog has closed, it checks for a complete exact matching report
+received after the GUI commit click, or falls back immediately to ordinary GUI readback.
+The report is received after the click, not necessarily generated after it.
+No extra waiting, MQTT commands or change to admission. See MQTT-TELEMETRY.md.
+
+Benchmark physically matching filament changes while idle. Compare TIMING Picker
+HEX entry, WebUI GUI activity inspection and total WebUI assignment workflow
+against internal11. Look for SUCCESS: ... MQTT readback or
+"MQTT assignment readback unavailable or different; using GUI." Independently
+check Studio configuration and physical spool on each test. If uncertain, read
+again before any further write. Set the new opt-ins false to restore earlier
+paths. Keep the same mount, restart settings and follower as before.
+
+
+### Manufacturer readiness and MQTT diagnostics
+
+Keep the preceding optional shortcuts enabled and add `AMS_PROFILE_READY_POLL=true` in
+env.local, then rebuild/recreate AMS-Touch. This WebUI-only experiment also
+requires AMS_FAST_PROFILE=true and the existing scanned catalog. The
+preset-tab click no longer sleeps for a fixed 0.4 seconds: it checks for the
+exact unique manufacturer header. The manufacturer expansion click also
+omits its fixed 0.4-second delay and polls for the exact target and complete
+profile-pane fingerprint from the existing catalog. Both checks have a
+three-second polling budget, apart from transport call time. A stale,
+duplicate, missing or changed manufacturer list cannot authorize a profile
+click. If the fingerprint is unavailable before starting, use the established
+pacing instead. If it changes mid-operation, abort without committing; inspect
+the dialog, close uncommitted settings, refresh the catalog as needed and retry
+only after reading AMS again. Set AMS_PROFILE_READY_POLL=false to restore the
+original pacing. No change to the CLI default or the single-commit safeguards.
+
+With AMS_TIMING=true, logs now identify why MQTT Read AMS or assignment readback
+fell back: missing/expired snapshot, partial tray report, incompatible tray
+state, absent/duplicate preset ID, catalog mismatch, report changing during
+lookup, or different requested settings. No raw reports, preset IDs, access
+codes or addresses are logged. Assignment verification still needs a newly
+received complete verified four-slot report after the commit click, but only
+the changed slot's preset must resolve. Read AMS still requires all four
+identities to resolve. No MQTT publish or additional wait.
+
+Compare Manufacturer switch preset tab, Manufacturer expand and settle,
+Profile target navigation and total assignment time. These stages may shift
+time between them because readiness polling replaces sleeps; only the total
+establishes whether speed improved. Check the aligned three telemetry headings
+on the 1200 × 600 tablet and confirm the redundant read-only label is absent
+during a complete live reading. Partial/stale/loading messages remain.
+
+
+### System presets and opportunistic late verification
+
+On the Docker host, copy only Bambu Studio's installed BBL/filament directory
+from the currently running Studio container to a separate directory under
+appdata (not the AMS-Touch build context). Example for Unraid:
+
+```sh
+mkdir -p /mnt/cache/appdata/ams-touch-system-presets
+docker cp bambustudio:/opt/bambustudio/resources/profiles/BBL/filament/. /mnt/cache/appdata/ams-touch-system-presets/
+chmod -R a+rX /mnt/cache/appdata/ams-touch-system-presets
+```
+
+Import a fresh snapshot for any Studio/preset upgrade; do not merge stale
+and new copies. This contains only shipped preset JSON, not account files,
+credentials or Studio configuration. Add the following optional volume to
+the existing ams-touch service, preserving all current custom mounts:
+
+```yaml
+      - /mnt/cache/appdata/ams-touch-system-presets:/system-presets:ro
+```
+
+Set these values in env.local (use the exact configured printer/nozzle display
+name; the example is for P1S with 0.4 mm nozzle):
+
+```ini
+AMS_MQTT_SYSTEM_PRESET_DIR=/system-presets
+AMS_MQTT_PRINTER_PROFILE=Bambu Lab P1S 0.4 nozzle
+AMS_MQTT_VERIFY_DURING_READBACK=true
+```
+
+Keep the custom preset mount, TLS verification, AMS_MQTT_VERIFY_ASSIGNMENT=true,
+and AMS_TIMING=true for testing. Rebuild/recreate with the existing follower
+lock. System preset resolution looks up the explicit ID owner, follows unique
+parent names and selects exactly one compatible variant with an exact
+configured printer/nozzle entry. The inherited material, vendor and nozzle
+range must match the report and existing GUI catalog; no guessed mapping.
+Duplicate IDs across sources, missing parents, cycles, multiple compatible
+variants or mismatches force the GUI fallback. No system preset file is
+bundled or modified.
+
+When GUI commit closure has been verified, check MQTT immediately as before.
+If it misses, prepare the usual GUI readback and check once more before
+opening the readback dialog (and after the existing conservative retry settle,
+if applicable). No extra sleep/wait for reports and no cancellation of a
+GUI click already issued. Both checks require a report received after the
+commit click returned. If the report arrives too late, GUI readback completes
+normally. Look for SUCCESS: ... MQTT readback during GUI preparation and
+compare the total assignment timing. The opt-in defaults false; remove
+AMS_MQTT_SYSTEM_PRESET_DIR to disable system lookup. No extra broker, Docker
+socket, MQTT publishing or LAN-only mode required.

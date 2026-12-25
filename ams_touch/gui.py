@@ -70,8 +70,39 @@ def material_close_point(t):
         raise GUIBlocked('Materials Setting Close control ambiguous')
     return point(panels[-1])
 
+def retrieval_close_point(t):
+    """Recognize the single custom OK panel in the exact retrieval notice.
+
+    The observed 491x128 client area has one 58x24 unnamed leaf panel at
+    its lower-right, with the message above it. Use relative bounds rather
+    than absolute desktop coordinates; never guess in other dialogs.
+    """
+    nodes=list(walk(t['tree'])); r=t['rect']
+    visible=[n for n in nodes if n.get('states',{}).get('showing')]
+    labels=[n.get('name') for n in visible if n.get('role')=='label']
+    if labels!=[RETRIEVING] or any(n.get('role') in ('push button','button') for n in nodes):
+        raise GUIBlocked('Retrieval dialog controls not identifiable')
+    # This fallback is limited to the observed compact informational layout.
+    if not 350<=r['w']<=650 or not 95<=r['h']<=180:
+        raise GUIBlocked('Retrieval dialog geometry not recognized')
+    right=r['x']+r['w']; bottom=r['y']+r['h']
+    panels=[]
+    for n in visible:
+        if n.get('role')!='panel' or n.get('name') or n.get('children'): continue
+        b=n.get('bounds',{})
+        if not all(k in b for k in ('x','y','w','h')): continue
+        if not (40<=b['w']<=100 and 18<=b['h']<=40): continue
+        if not (r['x']+r['w']/2<=b['x'] and bottom-55<=b['y']
+                and 0<=right-b['x']-b['w']<=55 and 0<=bottom-b['y']-b['h']<=25): continue
+        panels.append(n)
+    if len(panels)!=1 or not panels[0].get('states',{}).get('enabled'):
+        raise GUIBlocked('Retrieval dialog OK control ambiguous or unavailable')
+    b=panels[0]['bounds']
+    return [b['x']+b['w']//2,b['y']+b['h']//2]
+
+
 def dismiss(client,desktop,main,window,kind):
-    # Use only a uniquely named, enabled, visible accessible button. No blind Escape,
+    # Use only a recognized enabled, visible control. No blind Escape,
     # titlebar clicks or generic confirmation. Refuse if the desktop changes.
     if (window['parent']!=main['id'] and not (kind=='info' and window['parent'] is None)) or not window['focused']:
         raise GUIBlocked('Blocking dialog is not a focused direct child')
@@ -86,6 +117,8 @@ def dismiss(client,desktop,main,window,kind):
         if not all(k in b for k in ('x','y','w','h')) or b['w']<=0 or b['h']<=0: continue
         if not(r['x']<=b['x'] and r['y']<=b['y'] and b['x']+b['w']<=r['x']+r['w'] and b['y']+b['h']<=r['y']+r['h']): continue
         candidates.append([b['x']+b['w']//2,b['y']+b['h']//2])
+    if kind=='info' and not candidates and window['title']==INFO:
+        candidates=[retrieval_close_point(t)]
     if len(candidates)>1 or (kind=='info' and (len(candidates)!=1 or not any(n.get('name')==RETRIEVING and n.get('states',{}).get('showing') for n in walk(t['tree'])))):
         raise GUIBlocked('Cannot identify a safe dismissal control')
     if client.desktop()!=desktop: raise GUIBlocked('Desktop changed before dismissal')
@@ -114,7 +147,7 @@ def preflight(client):
         desktop=client.desktop(); main,children=layout(desktop)
         if not children:
             if not main['focused']: raise GUIBlocked('Focus Bambu Studio Device tab')
-            ensure_device(client,desktop,main['id']); return
+            return ensure_device(client,desktop,main['id'])
         known=[(w,known_dialog(client,w)) for w in children]
         if any(kind is None or (w['parent']!=main['id'] and not (kind=='info' and w['parent'] is None)) for w,kind in known):
             raise GUIBlocked('Unknown blocking dialog; close it manually')
@@ -124,16 +157,17 @@ def preflight(client):
     raise GUIBlocked('Too many blocking dialogs')
 
 def verify_device(client,main_id):
-    try: _,wid,slots=detect(client)
+    try:
+        detection=detect(client); _,wid,slots=detection
     except Exception as exc: raise GUIBlocked('Device tab or AMS not ready') from exc
     if wid!=main_id or any(slots.get(s,{}).get('similarity',0)<.90 for s in ('A1','A2','A3','A4')):
         raise GUIBlocked('Device tab or AMS not ready')
+    return detection
 
 def ensure_device(client,desktop,main_id,timeout=15.0):
     """Initial preflight only; never navigate during assignment/readback."""
     try:
-        verify_device(client,main_id)
-        return
+        return verify_device(client,main_id)
     except GUIBlocked:
         pass
     if client.desktop()!=desktop:
@@ -152,7 +186,7 @@ def ensure_device(client,desktop,main_id,timeout=15.0):
         if main['id']!=main_id or not main['focused'] or children:
             raise GUIBlocked('Bambu Studio focus or dialogs changed during Device navigation')
         try:
-            verify_device(client,main_id)
+            detection=verify_device(client,main_id)
         except GUIBlocked:
             time.sleep(.5)
             continue
@@ -160,7 +194,7 @@ def ensure_device(client,desktop,main_id,timeout=15.0):
             raise GUIBlocked('Desktop changed after Device navigation')
         if time.monotonic()<deadline:
             print('GUI preflight: Device tab and AMS verified',flush=True)
-            return
+            return detection
     raise GUIBlocked('Device tab or AMS did not become ready after navigation')
 
 
@@ -197,8 +231,8 @@ def wait_for_ready(client,main_id,stable_seconds=3.0,timeout=20.0):
             now=time.monotonic()
             if desktop!=previous or since is None: since=now
             if now-since>=stable_seconds:
-                verify_device(client,main_id)
-                if client.desktop()==desktop and time.monotonic()<deadline: return
+                detection=verify_device(client,main_id)
+                if detection[0]==desktop and client.desktop()==desktop and time.monotonic()<deadline: return detection
                 since=None
         else:
             since=None

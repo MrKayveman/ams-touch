@@ -1,31 +1,30 @@
-# AMS-Touch v0.1.4 — printer status and automatic startup reads
+# AMS-Touch v0.1.5 — Touchscreen and performance update
 
-Extends v0.1.3's passive MQTT subscriber with printer status and availability
-([#23](https://github.com/MrKayveman/ams-touch/issues/23)).
+A major usability update for the original four-slot AMS on the Bambu Lab P1S. Designed for an older touchscreen tablet, with faster operations and the same guarded Bambu Studio write path.
 
-- Printer status, progress, estimated minutes, current/total layers, selected
-  slot and advisory job mapping; no added MQTT control commands.
-- Independent freshness and missing-data handling. A mid-print reconnect
-  may not receive a job mapping; unavailable mappings never unlock slots.
-- Remove permanent idle checkbox. Fresh verified idle/quiescent printer
-  telemetry allows manually initiated reads, refreshes and assignments;
-  otherwise on-demand confirmation is required. Known activity blocks.
-- Retain GUI reservation/physical filament review, lock, preflight, pending
-  settings verification and post-submit readback. Recheck before commit.
-- Display Slot 1–Slot 4 consistently across the UI, preserving internal and saved identifiers.
-- Show a dismissible, touchscreen-friendly warning when a protected slot is tapped, distinguishing mapped/selected slots from unknown availability.
-- No slot-level mid-print editing in AMS-Touch yet (unused-slot editing in Bambu Studio was confirmed by the maintainer), unattended catalog refresh. Usage-ranked filament picker remains planned (#15).
-- Default-enabled automatic Read AMS on container start (#17): `AMS_AUTO_READ_ON_START=true`
-  waits up to ten minutes for verified idle MQTT and reads once with an existing
-  catalog and reserved Studio. Manual operations supersede a waiting read.
-  No automatic writes or catalog refresh. Omitting the setting enables it; explicitly set false to disable. No manual fallback.
+## Touchscreen improvements
 
-Local image: ams-touch:0.1.4. Preserve env.local, Compose customization and
-persistent data. See DEPLOYMENT.md and MQTT-TELEMETRY.md for details.
+- Choose manufacturer → material family → labeled color tile using your existing Bambu Studio catalog. Exact profile variants, search and manual color adjustments remain available.
+- Frequently Used appears first on the manufacturer page. It learns from verified successful filament changes, with local persistent history and a reset option.
+- Streamlined review: one Confirm & apply tap with verified idle, or explicit Confirm idle & apply when automatic idle evidence is unavailable. No redundant checkbox.
+- Printer status has its own section at the bottom of the operations sidebar. Stale status retains the last reported state and timestamp, clearly marked unverified.
+- Full-page startup progress explains initialization and automatic AMS reads. Humidity, temperature and Last Reading are aligned; the redundant MQTT caption is removed.
+- Restore guarded dismissal of the recognized printer-information retrieval notice.
 
-## Validation
+## Performance improvements
 
-Five printer-state tests, 13 MQTT telemetry tests and all six Node UI test scripts passed (including selected/reserved/unknown/cached slot warnings and slot labels); 22 mocked WebUI/first-run tests
-passed with OpenCV stubbed. Docker, real OpenCV, real Chromium rendering
-and P1S live integration are not available in the preparation executor.
-The maintainer ran all 197 Python tests successfully in the internal1 NAS image. Internal2 passed 38 focused Python tests (including 11 new startup cases, with OpenCV stubbed), 13 MQTT tests, and six Node UI scripts. Internal3 changes startup reads to default on and passes all 39 focused Python tests, including a regression test for an omitted variable. The maintainer confirmed the default-enabled startup read worked on FrankenNAS, including the verified slot dashboard. The final image’s complete regression suite, live print/pause protection scenarios, reconnect behavior and wider hardware/layout validation remain outstanding. This release is a maintainer-approved public preview.
+- On the maintainer's FrankenNAS/P1S, earlier GUI assignments took roughly 32–34 seconds; the final tested build completed two profile-and-color assignments in 16.00 and 16.66 seconds — roughly half the original time.
+- Four-slot GUI read completed in 10.36 seconds in the final test.
+- Faster guarded native HEX entry, optional readiness-based profile navigation, reuse of adjacent verified detection and configurable post-commit settling. Skip the color picker when the actual selected color already matches.
+- Optional fast Read AMS resolves a recent complete verified MQTT snapshot against mounted custom and installed system filament presets and the existing catalog. A successful earlier four-slot resolution took 0.01 seconds; incomplete or ambiguous reports fall back to the GUI.
+- Optional independent post-commit MQTT verification can skip GUI readback only when a fresh complete verified report exactly matches the requested slot profile and color. A second opportunistic check is available before GUI readback. The final two live assignments used the GUI fallback; MQTT verification speed gains remain to be validated live.
+
+These are observed timings from one deployment, not controlled universal benchmarks. Studio response times and hardware vary. No MQTT write commands, no required LAN-only mode, no automatic commit retries, and no mid-print editing. Exact pending verification, operation admission and committed readback remain mandatory.
+
+## Upgrade
+
+Preserve your existing private env.local, certificate/secret mounts, Compose customization and persistent data. See [config.example](config.example) for all available settings and the optional faster configuration; see [DEPLOYMENT.md](DEPLOYMENT.md) and [MQTT-TELEMETRY.md](MQTT-TELEMETRY.md) for setup, read-only preset mounts and compatibility switches.
+
+Builds locally as `ams-touch:0.1.5`. Tested on the maintainer's P1S/Unraid setup; broader printer, firmware, reconnect and browser validation remains outstanding.
+
+Free and open source. Feedback and contributions welcome.

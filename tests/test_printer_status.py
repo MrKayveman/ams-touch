@@ -47,6 +47,8 @@ class PrinterTests(unittest.TestCase):
         self.t.transition('listening')
         self.ingest({'mc_percent':23})
         self.assertEqual(self.snapshot()['status'],'waiting')
+        self.assertIsNone(self.snapshot()['last_known_state'])
+        self.assertIsNone(self.snapshot()['last_known_label'])
         self.assertIsNone(self.snapshot()['percent'])
 
     def test_independent_expiry(self):
@@ -55,7 +57,27 @@ class PrinterTests(unittest.TestCase):
         self.ingest({'ams':{'ams':[{'id':'0','humidity_raw':32}]}})
         self.assertEqual(self.snapshot()['admission'],'manual')
         self.assertEqual(self.snapshot()['status'],'stale')
+        self.assertIsNone(self.snapshot()['state'])
+        self.assertEqual(self.snapshot()['last_known_state'],'IDLE')
+        self.assertEqual(self.snapshot()['last_known_label'],'Idle')
         self.assertEqual(self.t.snapshot()['humidity_percent'],32)
+
+    def test_stale_running_is_historical_not_fresh(self):
+        self.ingest({'gcode_state':'RUNNING','stg_cur':0,'mc_percent':42})
+        original=self.snapshot()['last_read_at']
+        self.now=91
+        self.ingest({'mc_percent':43})
+        snapshot=self.snapshot()
+        self.assertEqual(snapshot['status'],'stale')
+        self.assertIsNone(snapshot['state'])
+        self.assertIsNone(snapshot['percent'])
+        self.assertEqual(snapshot['last_known_state'],'RUNNING')
+        self.assertEqual(snapshot['last_known_label'],'Running')
+        self.assertEqual(snapshot['last_read_at'],original)
+        self.assertNotEqual(snapshot['admission'],'auto')
+        self.idle()
+        self.assertEqual(self.snapshot()['last_known_state'],'IDLE')
+        self.assertEqual(self.snapshot()['admission'],'auto')
 
     def test_invalid_or_retained(self):
         self.ingest({'gcode_state':'IDLE','ams_status':0},True)

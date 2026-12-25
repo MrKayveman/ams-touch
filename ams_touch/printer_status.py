@@ -54,6 +54,7 @@ class PrinterStatus:
         self.pending = None
         self.reserved = None
         self.last_at = None
+        self.last_known_state = None
 
     def ingest(self, payload, now, received):
         if len(payload) > 1048576: return
@@ -83,7 +84,9 @@ class PrinterStatus:
             if old in ACTIVE or new is None: self.pending = None
         if 'gcode_state' in report:
             self.values['state'] = (new, now)
-            if new: self.last_at = received
+            if new:
+                self.last_at = received
+                self.last_known_state = new
         for raw, key, hi in [('mc_percent','percent',100),('mc_remaining_time','remaining_minutes',100000),('layer_num','layer',1000000),('total_layer_num','total_layers',1000000),('stg_cur','stage',255),('mc_print_stage','print_stage',255),('ams_status','ams_status',65535)]:
             if raw in report: self.values[key] = (integer(report[raw],0,hi),now)
         ams = report.get('ams')
@@ -104,7 +107,12 @@ class PrinterStatus:
         admission = 'blocked' if state in ACTIVE or (ams is not None and ams not in (0,768)) else 'manual'
         if state in REST and ams == 0 and fresh('print_stage') == 1 and (state == 'IDLE' or tray == 255):
             admission = 'auto'
+        # Historical display only. Never promote this value to fresh state or
+        # use it to authorize an operation. Reset it at each connection change.
+        last_label = {'IDLE':'Idle','PREPARE':'Preparing','RUNNING':'Running',
+                      'PAUSE':'Paused','FINISH':'Completed','FAILED':'Stopped / failed'}.get(self.last_known_state)
         result = {'status':status,'state':state,'label':label,'last_read_at':self.last_at,'admission':admission,
+                  'last_known_state':self.last_known_state,'last_known_label':last_label,
                   'active_slot':f'A{tray+1}' if state in ACTIVE and tray in range(4) else None,
                   'reserved_slots':[f'A{s+1}' for s in self.reserved] if state in ACTIVE and self.reserved is not None else None,
                   'changing':state in ACTIVE and ams in (258,259,260,261,262,263)}

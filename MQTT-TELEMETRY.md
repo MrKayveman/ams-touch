@@ -1,11 +1,11 @@
-# Optional read-only AMS telemetry (v0.1.4)
+# Optional read-only AMS telemetry (v0.1.5)
 
 ## Why this exists
 
 AMS-Touch was created to make filament profile and color changes accessible on
 an older tablet without replacing Bambu Studio or requiring LAN-only mode.
 Bambu Studio is still the only path AMS-Touch uses to manipulate filament
-settings. GUI automation, pending-settings verification and readback remain the write path. Printer-status telemetry can now satisfy the idle portion of manual operation admission.
+settings. GUI automation and exact pending-settings verification remain the exclusive write path. GUI readback is the default; optional post-commit MQTT readback is described below. Printer-status telemetry can now satisfy the idle portion of manual operation admission.
 
 The original AMS has a humidity sensor, but the Studio interface may display
 a qualitative indicator rather than the actual relative humidity percentage.
@@ -310,7 +310,7 @@ The permanent idle checkbox is removed. Users initiate operations except for the
 blocks any operation. Automatic admission requires verified TLS, fresh IDLE,
 FINISH or FAILED, fresh print stage 1 and AMS status 0; FINISH/FAILED also
 require fresh tray_now=255. Missing, stale, disconnected, unsupported or
-unverified-TLS data require explicit on-demand manual verification. No
+unverified-TLS data require explicit on-demand manual verification. In v0.1.5, assignment Review uses a single Confirm & apply button when idle is verified; a distinct Confirm idle & apply button provides explicit manual verification when evidence becomes unavailable. No separate assignment checkbox is required. The sidebar shows the last valid gcode state and receipt time after it expires; it is explicitly stale, clears on reconnect, and does not change operation admission. No MQTT request is published to refresh it. The user must still match the physical filament and reserve Studio. No
 automatic MQTT requests, catalog refreshes, or slot writes.
 Server checks again after obtaining the GUI lock and preflight, during
 read/scan stages and before the single assignment commit; failed automatic
@@ -337,3 +337,57 @@ by default; without verified MQTT, automatic startup reads are skipped.
 Validation: captured single/multicolor jobs, paused/cancelled and completed
 reports informed parser tests. Live integration, stale/disconnect recovery,
 GUI classification and compact layout regression checks remain. The maintainer verified automatic startup reads on FrankenNAS and displayed the verified slots and stale-status manual fallback in the review screen.
+
+
+## Experimental post-commit MQTT verification (0.1.5)
+
+Set `AMS_MQTT_VERIFY_ASSIGNMENT=true` only after configuring certificate-verified
+MQTT and the optional read-only preset directory (AMS_MQTT_PRESET_DIR=/presets).
+The write still occurs exactly once through Bambu Studio, after existing admission,
+focus and exact pending-settings checks. AMS-Touch discards its cached tray snapshot
+after that click returns, waits for the material dialog to actually close, and
+checks that the original main Studio window is focused and has no child dialogs.
+
+A complete four-slot non-retained report newly received after that invalidation
+may verify the requested slot when its identity resolves unambiguously through
+the existing GUI catalog and local preset IDs, and its actual RGBA matches exactly.
+There is no extra waiting for MQTT: an absent, incomplete, ambiguous, expired,
+different or unverifiable report immediately falls back to the established GUI
+readback. Success is labeled "Verified Slot N via MQTT." This is configuration
+readback, not confirmation of the physical spool or a printer-side transaction ID.
+No requests, writes or refresh commands are published to MQTT; saved snapshots
+are cleared after the operation too. Default false; recreate after changing.
+
+
+### Diagnostic refinements
+
+When AMS_TIMING=true, a failed fast read or post-commit verification prints a
+bounded diagnostic reason, never a full MQTT payload or raw printer identifiers.
+The reason describes the currently available snapshot (or last invalidation),
+so it is diagnostic rather than evidence of a write failure. For post-commit
+verification, a complete fresh TLS-verified four-slot report is still required,
+but only the requested tray needs to resolve to an exact catalog profile and
+actual RGBA. Unrelated unresolved preset IDs no longer prevent a successful
+verification of the changed slot. Full Read AMS still resolves all four.
+Reports with any invalid or incomplete tray records are still rejected; no
+delta merging, stale reuse, retries of writes, or MQTT publish.
+
+
+### Optional system presets and late readback
+
+System filament IDs can resolve through a separate read-only copy of the
+installed BBL/filament directory, with AMS_MQTT_SYSTEM_PRESET_DIR and exact
+AMS_MQTT_PRINTER_PROFILE (e.g. Bambu Lab P1S 0.4 nozzle). Select only the unique
+compatible variant with the exact printer profile, follow its unique
+inheritance chain to the explicit filament ID owner, and verify inherited
+vendor, material, temperature range and exact existing GUI catalog identity.
+No preset files are bundled. Duplicate identities across sources, cyclic or
+missing inheritance, unknown model compatibility and mismatches fail closed.
+See DEPLOYMENT.md for copying and updating the read-only mount.
+
+With AMS_MQTT_VERIFY_DURING_READBACK=true, a second check runs after ordinary
+GUI readiness/detection and before opening the readback dialog; a matching
+new full report can avoid opening it. There is no extra fixed waiting and no
+attempt to cancel a GUI operation already begun. If the report is still
+missing, normal GUI readback proceeds. Complete four-tray report and
+post-click invalidation requirements remain unchanged.

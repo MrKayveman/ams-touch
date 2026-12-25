@@ -78,7 +78,8 @@ body.layout-compact{height:100vh;min-height:0;display:flex;flex-direction:column
 /* Give telemetry equal visual weight to the three dashboard metrics.
    Use the spare horizontal space beside the slot heading on wide kiosks. */
 .dashboardHeader{min-width:0}
-.telemetryMeasurements{gap:10px 20px}
+.telemetryMeasurements{gap:10px 20px;align-items:flex-start}
+.telemetryMeasurements svg{align-self:center}
 .telemetryMeasurements .telemetryMetric{min-width:0}
 .telemetryMeasurements .telemetryMetric small{font-size:14px;line-height:1.25;color:#bccdd8}
 .telemetryMeasurements .telemetryMetric strong{font-size:23px;line-height:1.25;font-variant-numeric:tabular-nums}
@@ -107,11 +108,11 @@ body.layout-compact{height:100vh;min-height:0;display:flex;flex-direction:column
 }
 
 /* Operation navigation: shared by both modes. Preserve top controls on narrow
-   displays. Main content, including the live status, keeps its own column. */
+   displays. Main content keeps its own column; printer status belongs to the operation rail. */
 .workspaceContent{min-width:0;width:100%}
 @media(min-width:800px){
  #workspace{display:flex;align-items:flex-start;gap:14px}
- #workspace .commandbar{display:block;flex:0 0 176px;min-width:0;align-self:stretch;margin:0;padding:12px;background:#17242e;border:1px solid #344651;border-radius:10px}
+ #workspace .commandbar{display:flex;flex-direction:column;flex-wrap:nowrap;gap:12px;flex:0 0 176px;min-width:0;align-self:stretch;margin:0;padding:12px;background:#17242e;border:1px solid #344651;border-radius:10px}
  #workspace .toolbar{display:block;margin:0}
  #workspace .toolbar button{display:block;width:100%;min-height:48px;margin:0 0 10px;padding:8px 10px;font-size:16px;white-space:normal}
  #workspace .idleConfirm{display:flex;align-items:flex-start;max-width:none;min-height:44px;margin:4px 0 0;padding:8px 0;font-size:14px;line-height:1.4}
@@ -160,3 +161,52 @@ body.layout-compact{height:100vh;min-height:0;display:flex;flex-direction:column
 .slotNoticeCard p{font-size:17px;line-height:1.45;margin:0 0 20px}
 .slotNoticeCard button{width:100%;min-height:48px}
 .slot[aria-haspopup="dialog"]{cursor:pointer}
+
+/* Catalog-derived touch picker: shared by Lite and Enhanced layouts. */
+.pickerTiles{overflow:hidden;margin:0 -4px}
+.pickerTiles .materialChoice,.pickerTiles .filamentTile{display:block;float:left;width:calc(50% - 8px);margin:4px;min-height:82px;padding:9px 7px;text-align:center;white-space:normal;word-wrap:break-word}
+.pickerTiles strong,.pickerTiles small{display:block}.pickerTiles strong{font-size:15px;line-height:1.25}.pickerTiles small{font-weight:normal;font-size:12px;line-height:1.3;color:#b4c5cf;margin-top:4px}
+.pickerTiles .filamentTile{min-height:132px}.filamentTileSwatch{display:block;width:48px;height:48px;margin:0 auto 6px;border-radius:50%;border:3px solid #526774;box-shadow:inset 0 0 0 3px rgba(255,255,255,.25);position:relative}
+.filamentTileSwatch:not(.unknownSwatch):after{content:"";position:absolute;top:50%;left:50%;width:15px;height:15px;margin:-9px 0 0 -9px;border:2px solid #718591;border-radius:50%;background:#182631}
+.unknownSwatch{border-style:dashed;background:#32444f;color:#e0e6e9;font-size:24px;line-height:42px}
+.pickerLink,.pickerBack{min-height:44px;margin:5px 0;padding:8px 12px}.pickerBack{width:100%;text-align:left}
+#profileChoices.pickerTiles{max-height:none;overflow:hidden}#frequentPanel{margin-bottom:10px}#frequentPanel .filamentTile{min-height:118px}
+@media(min-width:900px){.pickerTiles .materialChoice,.pickerTiles .filamentTile{width:calc(33.333% - 8px)}}
+.layout-compact .pickerTiles .materialChoice{min-height:62px}.layout-compact .pickerTiles .filamentTile{min-height:104px;padding:6px}.layout-compact .filamentTileSwatch{width:38px;height:38px;margin-bottom:4px}.layout-compact .unknownSwatch{line-height:32px}.layout-compact .pickerTiles strong{font-size:13px}.layout-compact .pickerTiles small{font-size:11px}.layout-compact #profileChoices.pickerTiles{max-height:none;min-height:0}
+/* Equal-height rows where grid is supported; retain float fallback for older kiosks. */
+@supports(display:grid){
+ .pickerTiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0;align-items:stretch}
+ .pickerTiles .materialChoice,.pickerTiles .filamentTile{float:none;width:100%;margin:0}
+ @media(min-width:900px){.pickerTiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
+}
+
+/* A virtual manufacturer tile, pinned ahead of the real catalog brands. */
+#brandChoices .frequentBrand{border-color:#54bda9;background:#24594f;color:#fff}
+#brandChoices .frequentBrand small{color:#d2eee6}
+#frequentEmpty{padding:12px 0;color:#b4c5cf;line-height:1.5}
+
+/* Printer telemetry is a distinct, bottom-aligned section of the command rail.
+   Narrow displays keep it below the top controls in a full-width card. */
+.commandbar .printerPanel{flex:0 0 auto;width:100%;min-width:0;margin:8px 0 0}
+@media(min-width:800px){
+ #workspace .commandbar .toolbar{flex:0 0 auto}
+ #workspace .commandbar .printerPanel{margin:auto 0 0;padding:10px 8px;overflow-wrap:break-word;word-wrap:break-word}
+ .commandbar .printerHead{display:block}
+ .commandbar .printerHead h2{font-size:14px;line-height:1.25;margin:0 0 6px}
+ .commandbar .printerHead strong{display:block;font-size:17px;line-height:1.3}
+ .commandbar .printerHead small{display:block;font-size:11px;line-height:1.35;margin:6px 0 0}
+ .commandbar .printerHead small:empty{display:none}
+ .commandbar .printerMetrics{display:flex;flex-direction:column;align-items:stretch;gap:5px;margin:8px 0 0;font-size:13px;line-height:1.35}
+ .commandbar .printerMetrics strong{font-size:23px}
+ .commandbar .printerProgress{flex:none;width:100%;min-width:0}
+ .commandbar #printerSlots{font-size:12px;line-height:1.35;margin:8px 0 0}
+}
+
+#printerStale{font-weight:bold;color:#efc47f;margin-left:0}
+
+/* Startup and operation loading: lightweight CSS-only indicator for older tablets. */
+.loadingSpinner{display:block;width:40px;height:40px;box-sizing:border-box;border:4px solid #304850;border-top-color:#51d6ae;border-radius:50%;margin:0 auto 20px;animation:telemetrySpin 1s linear infinite}
+.loadingCard #loadingStartupIntro{color:#b8cbd4;font-size:16px;margin:12px 0}
+.loadingCard #loadingMessage{font-size:17px;font-weight:600}
+.loadingCard #loadingContinue{min-height:44px;padding:10px 18px}
+@media(prefers-reduced-motion:reduce){.loadingSpinner{animation:none;border-color:#51d6ae}}

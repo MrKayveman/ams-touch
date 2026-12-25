@@ -61,6 +61,71 @@ class GUI(unittest.TestCase):
         with self.assertRaises(GUIBlocked): require_material_only(self.client,1,4)
         self.client.tool.assert_not_called()
 
+class RetrievalPreflight(unittest.TestCase):
+    def setUp(self):
+        self.client=Mock()
+        self.main=win(2,'Untitled',focused=False)
+        self.info=win(85,'Bambu Studio info',2)
+        self.blocked=desktop(self.main,self.info)
+        self.clear=desktop(win(2,'Untitled'))
+        self.client.desktop.return_value=self.blocked
+
+    def actual_tree(self):
+        # Reproduce the observed NAS accessibility geometry.
+        def actual(name,role,x,y,w,h,children=()):
+            n=node(name,role,children)
+            n['bounds']={'x':x,'y':y,'w':w,'h':h}
+            return n
+        label=actual(RETRIEVING,'label',1008,908,354,19)
+        text_panel=actual('','panel',1008,908,354,19,[label])
+        scroll=actual('','scroll pane',1008,908,354,19,[text_panel])
+        ok=actual('','panel',1292,982,58,24)
+        icon=actual('','icon',924,908,64,64)
+        panel=actual('','panel',889,888,491,128,[icon,ok,scroll])
+        filler=actual('','filler',889,888,491,128,[panel])
+        return {'rect':{'x':889,'y':888,'w':491,'h':128},
+                'tree':actual('Bambu Studio info','frame',885,858,499,162,[filler])}
+
+    @patch('ams_touch.gui.verify_device')
+    def test_actual_retrieval_popup_closes(self,verify):
+        self.client.tree.return_value=self.actual_tree()
+        self.client.desktop.side_effect=[self.blocked,self.blocked,self.clear,self.clear]
+        preflight(self.client)
+        self.client.tool.assert_called_once_with('click',at=[1321,994])
+        verify.assert_called_once_with(self.client,2)
+
+    def test_ambiguous_or_disabled_or_changed_layout_no_click(self):
+        for variation in ('ambiguous','disabled','extra_label','named_disabled','out_of_position'):
+            with self.subTest(variation=variation):
+                t=self.actual_tree()
+                children=t['tree']['children'][0]['children'][0]['children']
+                ok=children[1]
+                if variation=='ambiguous': children.append(dict(ok))
+                elif variation=='disabled': ok['states']['enabled']=False
+                elif variation=='extra_label': children.append(node('Confirm changes?'))
+                elif variation=='named_disabled':
+                    b=node('OK','push button')
+                    b['states']['enabled']=False
+                    children.append(b)
+                else: ok['bounds']['x']=900
+                self.client.tree.return_value=t
+                with self.assertRaises(GUIBlocked): preflight(self.client)
+                self.client.tool.assert_not_called()
+
+    def test_other_info_message_no_click(self):
+        t=self.actual_tree()
+        t['tree']['children'][0]['children'][0]['children'][2]['children'][0]['children'][0]['name']='Other message'
+        self.client.tree.return_value=t
+        with self.assertRaises(GUIBlocked): preflight(self.client)
+        self.client.tool.assert_not_called()
+
+    def test_desktop_changed_no_click(self):
+        self.client.tree.return_value=self.actual_tree()
+        self.client.desktop.side_effect=[self.blocked,self.clear]
+        with self.assertRaisesRegex(GUIBlocked,'Desktop changed'): preflight(self.client)
+        self.client.tool.assert_not_called()
+
+
 class MaterialPreflight(unittest.TestCase):
     def setUp(self):
         self.client=Mock()
@@ -152,8 +217,30 @@ class Readiness(unittest.TestCase):
     def test_delayed_close_then_stable(self,verify):
         from ams_touch.gui import wait_for_ready
         self.client.desktop.side_effect=lambda:self.blocked if self.clock<2 else self.clear
-        wait_for_ready(self.client,1); self.assertGreaterEqual(self.clock,5); verify.assert_called_once_with(self.client,1)
+        verify.return_value=(self.clear,1,{})
+        self.assertEqual(wait_for_ready(self.client,1),verify.return_value)
+        self.assertGreaterEqual(self.clock,5); verify.assert_called_once_with(self.client,1)
         self.client.tool.assert_not_called()
+    @patch('ams_touch.gui.verify_device')
+    def test_fast_settle_returns_fresh_detection(self,verify):
+        from ams_touch.gui import wait_for_ready
+        self.client.desktop.return_value=self.clear
+        verify.return_value=(self.clear,1,{})
+        result=wait_for_ready(self.client,1,stable_seconds=1.5)
+        self.assertEqual(result,verify.return_value)
+        self.assertEqual(self.clock,1.5)
+        self.client.tool.assert_not_called()
+
+    @patch('ams_touch.gui.verify_device')
+    def test_changed_detection_is_not_returned(self,verify):
+        from ams_touch.gui import wait_for_ready
+        self.client.desktop.return_value=self.clear
+        verify.side_effect=[(self.blocked,1,{}),(self.clear,1,{})]
+        self.assertEqual(wait_for_ready(self.client,1,stable_seconds=1.5), (self.clear,1,{}))
+        self.assertEqual(verify.call_count,2)
+        self.assertGreaterEqual(self.clock,3)
+        self.client.tool.assert_not_called()
+
     @patch('ams_touch.gui.verify_device')
     def test_timeout_no_actions(self,verify):
         from ams_touch.gui import wait_for_ready

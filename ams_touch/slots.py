@@ -70,8 +70,11 @@ def close_readback(client,wid):
 class SlotDetectionUncertain(RuntimeError):
     """Pre-click detection failure; safe to re-detect without submitting a write."""
 
-def open_slot(client,name):
-    before,main,slots=detect(client); s=slots[name]; now=client.desktop()
+def open_slot(client,name,*,detection=None,expected_main=None):
+    before,main,slots=detect(client) if detection is None else detection
+    if expected_main is not None and main!=expected_main:
+        raise RuntimeError('Bambu Studio main window changed; inspect UI')
+    s=slots[name]; now=client.desktop()
     if before['outputs']!=now['outputs'] or before['windows']!=now['windows'] or s['similarity']<.90:
         raise SlotDetectionUncertain('Desktop changed or detection uncertain')
     client.tool('click',at=[s['x'],s['y']]); wid=wait_material(client,main)

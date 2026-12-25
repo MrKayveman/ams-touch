@@ -14,11 +14,11 @@
 
 - Default-enabled automatic startup slot reads with verified MQTT idle gating and an existing catalog (#17); maintainer verified container startup read on FrankenNAS.
 
-## v0.1.5 — planned: catalog-driven touchscreen picker
-- Target [#15](https://github.com/MrKayveman/ams-touch/issues/15) for a dedicated touchscreen-focused release: large manufacturer → material/variant → labeled color tiles derived from the installed filament catalog, not hard-coded catalog entries.
-- Add a locally ranked Frequently Used shortcut based on verified successful changes; retain search, exact-profile selection, manual color overrides and safe fallback for unrecognized names/colors.
+## v0.1.5 — catalog-driven touchscreen picker
+- Implement [#15](https://github.com/MrKayveman/ams-touch/issues/15) for a dedicated touchscreen-focused release: large manufacturer → material/variant → labeled color tiles derived from the installed filament catalog, not hard-coded catalog entries.
+- Add a virtual manufacturer tile, pinned first, for locally ranked Frequently Used selections based on verified successful changes; retain search, exact-profile selection, manual color overrides and safe fallback for unrecognized names/colors.
 - Make all selection, navigation, review and confirmation controls usable on the 1200 × 600 tablet. Preserve printer eligibility checks, physical filament/Studio reservation confirmation, GUI locks and verified readback.
-- Validate fresh installs, upgrades, catalog changes, desktop and tablet workflow before publishing and demonstrating the new picker.
+- Continue wider fresh-install, upgrade, tablet and MQTT readback validation after the maintainer’s successful live GUI assignment tests.
 
 ## Later / ongoing
 - Validate the v0.1.2 Unraid boot and optional live-dependency fix on a real host reboot ([#19](https://github.com/MrKayveman/ams-touch/issues/19)). Live scheduled start/stop is verified.

@@ -34,7 +34,26 @@ for(const scenario of ['running','paused','unknown-mapping','cached','idle']){
  for(let i=0;i<4;i++)assert.equal(buttons[i].children[0].textContent,'Slot '+(i+1));
  assert.equal(buttons[0].disabled,false);
  buttons[0].onclick();
- if(scenario==='idle'){assert.equal($('editor').hidden,false);assert.equal($('slotNotice').hidden,true);continue;}
+ if(scenario==='idle'){
+  assert.equal($('editor').hidden,false);assert.equal($('slotNotice').hidden,true);
+  assert.equal($('applyManual').hidden,true);
+  assert.equal($('apply').disabled,true);$('apply').onclick();assert.equal(posts.length,0);
+  $('tabReview').onclick();assert.equal($('apply').disabled,false);assert.equal($('confirm'),undefined);
+  // Losing fresh idle evidence switches to a separate explicit manual action.
+  printer={admission:'manual',status:'stale',state:null,label:'Unknown',last_known_state:'IDLE',last_known_label:'Idle',last_read_at:'2026-12-23T18:43:20Z'};
+  timers.shift()();
+  assert.equal($('printerState').textContent,'Last known: Idle');assert.equal($('printerStale').hidden,false);assert.match($('printerReceipt').textContent,/Last report:/);assert.equal($('applyManual').hidden,false);assert.equal($('applyManual').disabled,false);assert.equal($('apply').hidden,true);assert.equal($('apply').disabled,true);assert.equal($('applyManual').textContent,'Confirm idle & apply');
+  $('apply').onclick();assert.equal(posts.length,0);
+  // Active print blocks both actions even if review remains open.
+  printer={admission:'blocked',status:'live',state:'RUNNING',label:'Printing'};
+  timers.shift()();assert.equal($('apply').disabled,true);assert.equal($('applyManual').disabled,true);$('apply').onclick();$('applyManual').onclick();assert.equal(posts.length,0);
+  printer={admission:'auto',status:'live',state:'IDLE',label:'Idle'};
+  timers.shift()();assert.equal($('printerStale').hidden,true);assert.equal($('applyManual').hidden,true);assert.equal($('confirm'),undefined);
+  assert.equal($('apply').disabled,false);$('applyManual').onclick();assert.equal(posts.length,0);$('apply').onclick();
+  assert.equal(posts.length,1);assert.equal(posts[0].idle_mode,'auto');assert.equal(posts[0].confirmed,true);
+  assert.equal(posts[0].profile,'INLAND PLA Black');
+  continue;
+ }
  assert.equal($('editor').hidden,true);
  assert.equal($('slotNotice').hidden,false);
  assert.match($('slotNoticeTitle').textContent,/Slot 1/);
@@ -55,4 +74,4 @@ for(const scenario of ['running','paused','unknown-mapping','cached','idle']){
  timers.shift()();assert.equal($('slotNotice').hidden,true);
  assert.equal($('read').disabled,false);
 }
-console.log('Slot warning: active, future reserved, unknown, cached, paused, idle, keyboard and no POST passed');
+console.log('Slot warning and one-tap verified-idle review, stale/manual fallback, active blocking and keyboard safeguards passed');

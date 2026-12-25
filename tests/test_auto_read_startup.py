@@ -78,17 +78,42 @@ class AutoReadStartup(unittest.TestCase):
     def test_waits_for_idle(self):
         self.ingest({'gcode_state':'RUNNING','mc_print_stage':'2','ams_status':0})
         worker = self.enable()
+        self.assertEqual(self.state.snapshot()['job']['startup'], 'waiting')
         self.factory.assert_not_called()
         self.idle()
         worker.join(4)
         self.assertFalse(worker.is_alive())
         self.assertEqual(self.wait()['job']['state'], 'done')
+        self.assertNotIn('startup', self.state.snapshot()['job'])
 
     def test_timeout_without_fresh_idle(self):
+        self.state.job['startup']='waiting'
         self.state.wait_for_startup_read(timeout=.03, interval=.005)
+        self.assertNotIn('startup', self.state.snapshot()['job'])
         self.factory.assert_not_called()
         self.assertTrue(self.state.startup_cancel.is_set())
         self.assertIn('skipped', self.state.snapshot()['job']['message'])
+
+    def test_reading_state_remains_until_read_finishes(self):
+        import threading
+        entered, release = threading.Event(), threading.Event()
+        def paused_read(client, slot):
+            entered.set()
+            self.assertTrue(release.wait(3))
+            return next(row for row in self.rows if row['slot']==slot)
+        self.read_slot.side_effect = paused_read
+        self.idle()
+        worker = self.enable()
+        try:
+            self.assertTrue(entered.wait(2))
+            job = self.state.snapshot()['job']
+            self.assertEqual(job['state'], 'running')
+            self.assertEqual(job['startup'], 'reading')
+            self.assertEqual(job['step'], 1)
+        finally:
+            release.set()
+        worker.join(2)
+        self.assertNotIn('startup', self.wait()['job'])
 
     def test_no_catalog_never_scans(self):
         self.state.catalog.unlink()

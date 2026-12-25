@@ -28,12 +28,12 @@ def main():
             page.locator('.slot').first.click();assert page.locator('#paneMaterial').is_visible();assert page.locator('.activeSlot').count()==1
             if width>=540: assert page.locator('.dashboard').bounding_box()['x']<page.locator('#editor').bounding_box()['x']
             assert page.locator('#hex').input_value()=='#FFFFFF'
-            page.locator('#brandChoices .brandChoice').first.click();page.get_by_role('button',name='INLAND PLA Gold',exact=True).click();assert page.locator('#paneColor').is_visible();assert page.locator('#hex').input_value()=='#FFD700'
-            page.get_by_role('button',name='Brown',exact=True).click();assert page.locator('#hex').input_value()=='#8B4513'
-            page.locator('#nextReview').click();assert page.locator('#paneReview').is_visible();assert page.locator('#apply').is_disabled();assert page.locator('#reviewProfile').inner_text()=='INLAND PLA Gold'
-            page.locator('#confirm').check();assert page.locator('#apply').is_enabled()
-            page.locator('#tabColor').click();page.locator('#auto').click();page.locator('#nextReview').click();assert page.locator('#apply').is_disabled()
-            page.locator('#confirm').check();page.locator('#apply').click();page.wait_for_timeout(100);assert len(posts)==1 and posts[0]['profile']=='INLAND PLA Gold' and posts[0]['color']=='#FFD700' and posts[0]['expected']['profile']=='INLAND PLA White'
+            page.get_by_role('button',name='Frequently Used',exact=True).click();assert page.locator('#frequentEmpty').is_visible();page.locator('#backFrequent').click();page.locator('#brandChoices .brandChoice').filter(has_text='INLAND').first.click();page.locator('#materialChoices button').filter(has_text='PLA').first.click();page.get_by_role('button',name='INLAND PLA Gold',exact=True).click();assert page.locator('#paneReview').is_visible();assert page.locator('#hex').input_value()=='#FFD700'
+            page.locator('#adjustReviewColor').click();page.get_by_role('button',name='Brown',exact=True).click();assert page.locator('#hex').input_value()=='#8B4513'
+            page.locator('#nextReview').click();assert page.locator('#paneReview').is_visible();assert page.locator('#applyManual').is_enabled();assert page.locator('#reviewProfile').inner_text()=='INLAND PLA Gold'
+            assert page.locator('#applyManual').is_enabled();assert page.locator('#confirm').count()==0
+            page.locator('#tabColor').click();page.locator('#auto').click();page.locator('#nextReview').click();assert page.locator('#applyManual').is_enabled()
+            page.locator('#applyManual').click();page.wait_for_timeout(100);assert len(posts)==1 and posts[0]['profile']=='INLAND PLA Gold' and posts[0]['color']=='#FFD700' and posts[0]['expected']['profile']=='INLAND PLA White'
             assert not errors,errors;page.close();print(mode,width,'navigation and guarded assignment passed')
         browser.close()
 if __name__=='__main__': main()

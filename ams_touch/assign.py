@@ -9,7 +9,7 @@ import re
 import time
 from .slots import center, inside, focused, open_slot, close_readback, parse_settings, color_icon, SettingsUnreadable, SlotDetectionUncertain, slot_label
 from .vision import walk
-from .gui import require_material_only, wait_for_ready, dismiss_retrieval, PrinterInfoPending
+from .gui import require_material_only, wait_for_ready, dismiss_retrieval, PrinterInfoPending, layout
 from .timing import timed
 
 class UnverifiedWrite(RuntimeError):
@@ -93,13 +93,18 @@ def profile_target(tree,profile):
     if len(panes)!=1: raise RuntimeError('Profile pane ambiguous')
     return target,panes[0]
 
-def wait_profile_target(client,selector,profile,fast):
+def wait_profile_target(client,selector,profile,fast,expected_profiles=None):
     deadline=time.monotonic()+3
     while True:
         require_focus(client,selector)
         t=client.tree(selector); result=profile_target(t,profile)
-        if result is not None: return t,*result
-        if not fast or time.monotonic()>=deadline: raise RuntimeError('Target profile missing')
+        if result is not None:
+            target,pane=result
+            names=[n['name'] for n in walk(pane) if n['role']=='label' and n.get('name')]
+            if expected_profiles is None or (len(names)==len(expected_profiles) and set(names)==expected_profiles):
+                return t,target,pane
+        if not fast or time.monotonic()>=deadline:
+            raise RuntimeError('Target profile or manufacturer list not verified; NOT committed' if expected_profiles is not None else 'Target profile missing')
         time.sleep(.12)
 
 def direct_scroll(client,selector,profile,target,pane):
@@ -120,23 +125,50 @@ def direct_scroll(client,selector,profile,target,pane):
     print(f"Profile direct scroll: {result['status']}, {result['jumps']} jumps",flush=True)
     return result
 
-def select_profile(client,main,material,manufacturer,profile,text):
+def wait_manufacturer(client,selector,pattern):
+    """Poll the accessibility look after the single preset-tab click."""
+    deadline=time.monotonic()+3
+    while True:
+        require_focus(client,selector)
+        text=client.look(selector)
+        matches=re.findall(pattern,text)
+        if len(matches)==1: return text
+        if len(matches)>1: raise RuntimeError('Manufacturer ambiguous; NOT committed')
+        if time.monotonic()>=deadline: raise RuntimeError('Manufacturer not ready; NOT committed')
+        time.sleep(.12)
+
+
+def select_profile(client,main,material,manufacturer,profile,text,expected_profiles=None):
     fast=os.environ.get('AMS_FAST_PROFILE','false').lower()=='true'
+    ready=fast and expected_profiles is not None and os.environ.get('AMS_PROFILE_READY_POLL','false').lower()=='true'
+    if ready: expected_profiles=frozenset(expected_profiles)
     with timed('Profile selector open'):
         refclick(client,material,icon(text,r'label "Filament"\nlabel "[^"]+"\n\[(e\d+)\] icon'),settle=not fast)
         selector=wait_dialog(client,'Select Filament',material)
     pattern=r'label "'+re.escape(manufacturer)+r'"\n\[(e\d+)\] icon'
     with timed('Profile manufacturer lookup'):
-        text=client.look(selector)
+        with timed('Manufacturer initial accessibility look'):
+            text=client.look(selector)
         if not re.search(pattern,text):
-            t=client.tree(selector); r=t['rect']
+            with timed('Manufacturer preset tab tree'):
+                t=client.tree(selector); r=t['rect']
             tabs=[n for n in walk(t['tree']) if n['role']=='panel' and not n['children'] and abs(n['bounds']['y']-r['y'])<=2 and n['bounds']['w']>100 and 25<=n['bounds']['h']<=60 and n['states']['enabled']]
             tabs.sort(key=lambda n:n['bounds']['x'])
             if len(tabs)!=2: raise RuntimeError('Unexpected preset tab layout')
-            click(client,selector,center(tabs[1])); text=client.look(selector)
-        # Keep the proven manufacturer settling interval; a stale list could
-        # contain the same profile name under a different brand.
-        refclick(client,selector,icon(text,pattern))
+            with timed('Manufacturer switch preset tab'):
+                if ready: click(client,selector,center(tabs[1]),settle=False)
+                else: click(client,selector,center(tabs[1]))
+            with timed('Manufacturer preset tab look'):
+                text=wait_manufacturer(client,selector,pattern) if ready else client.look(selector)
+        # Early navigation is allowed only with a unique catalog fingerprint.
+        # Do not click again if a transition is late or the list has changed.
+        with timed('Manufacturer expand and settle'):
+            if ready:
+                if len(re.findall(pattern,text))!=1: raise RuntimeError('Manufacturer ambiguous; NOT committed')
+                refclick(client,selector,icon(text,pattern),settle=False)
+            else:
+                refclick(client,selector,icon(text,pattern))
+        if ready: print('Profile readiness: polling exact manufacturer catalog list.',flush=True)
     scrolls=0; previous_direction=None
     adaptive=fast and os.environ.get('AMS_ADAPTIVE_SCROLL','false').lower()=='true'
     prior=None; pixels_per_step=None; stalled=0
@@ -144,7 +176,8 @@ def select_profile(client,main,material,manufacturer,profile,text):
     direct_attempted=False
     with timed('Profile target navigation'):
         for _ in range(30):
-            t,target,pane=wait_profile_target(client,selector,profile,fast)
+            if ready: t,target,pane=wait_profile_target(client,selector,profile,fast,expected_profiles)
+            else: t,target,pane=wait_profile_target(client,selector,profile,fast)
             p=center(target); b=pane['bounds']
             if adaptive and prior is not None:
                 old_y, old_amount, old_pane_y, old_pane_h=prior
@@ -227,6 +260,24 @@ def hex_shortcut(client,picker):
     require_focus(client,picker)
     return match[1]
 
+def direct_hex_entry(client,picker,xid,color):
+    """Use the already focused HEX field; never retry ambiguous input."""
+    if not re.fullmatch(r'[0-9]+',xid) or not re.fullmatch(r'#[0-9a-fA-F]{6}',color):
+        raise ValueError('Invalid picker XID or HEX color')
+    require_focus(client,picker)
+    check = ('[ "$(xdotool getwindowfocus)" = "$target" ]; '
+             "[ \"$(xdotool getwindowname \"$target\")\" = 'Choose colour' ]; ")
+    command = ("set -eu; target=$(xdotool getwindowfocus); "
+               f'[ "$target" = "{xid}" ]; ' + check +
+               'xdotool key --clearmodifiers --delay 10 ctrl+a; ' + check +
+               'xdotool type --clearmodifiers --delay 0 ' + shlex.quote(color) + '; ' + check +
+               'xdotool key --clearmodifiers --delay 10 Return; ' + check +
+               'printf "AMS_DIRECT_HEX_OK\\n"')
+    result=client.tool('shell',command=command,timeout=5)
+    if result.get('failed') or not re.fullmatch(r'exit code 0\s+stdout:\s+AMS_DIRECT_HEX_OK\s*',result.get('text','')):
+        raise RuntimeError('Direct HEX input failed; inspect colour picker; NOT committed')
+    require_focus(client,picker)
+
 def select_shortcut(client,picker,xid):
     if not re.fullmatch(r'[0-9]+',xid):
         raise ValueError('Invalid picker XID')
@@ -259,7 +310,10 @@ def select_color(client,main,material,color,text):
         for _ in range(9):
             require_focus(client,picker); client.tool('key',keys='Tab')
     with timed('Picker HEX entry'):
-        require_focus(client,picker); client.tool('type',text=color,replace=True,enter=True)
+        if alt_hex and os.environ.get('AMS_DIRECT_HEX_ENTRY','false').lower()=='true':
+            direct_hex_entry(client,picker,xid,color)
+        else:
+            require_focus(client,picker); client.tool('type',text=color,replace=True,enter=True)
     shortcut=fast and os.environ.get('AMS_ALT_SELECT','false').lower()=='true'
     if shortcut:
         with timed('Picker Alt+S and return'):
@@ -285,29 +339,55 @@ def wait_closed(client,wid):
         time.sleep(.25)
     raise RuntimeError('Commit dialog still mapped after timeout')
 
-def open_verification_slot(client,slot,attempts=5):
+def open_verification_slot(client,slot,attempts=5,*,detection=None,expected_main=None):
     # Only retry explicitly pre-click detection failures. A failed click or
     # unexpected dialog is ambiguous and must not trigger further GUI actions.
     for attempt in range(attempts):
         try:
-            return open_slot(client,slot)
+            return open_slot(client,slot,detection=detection,expected_main=expected_main)
         except SlotDetectionUncertain:
+            detection=None # Never reuse a snapshot after a rejected pre-click check.
             if attempt+1==attempts: raise
             print(f'Verification detection unstable; retrying ({attempt+2}/{attempts})...',flush=True)
             time.sleep(.75*(attempt+1))
 
-def verify_after_commit(client,main,slot):
-    wait_for_ready(client,main)
+def readback_settle_seconds(env=None):
+    env=os.environ if env is None else env
+    if env.get('AMS_FAST_READBACK','true').lower()!='true':
+        return 3.0
     try:
-        return open_verification_slot(client,slot)
-    except PrinterInfoPending:
-        # The slot-open action reached a known informational dialog, not a
-        # write. Dismiss that exact dialog and allow ONE read-only retry.
-        dismiss_retrieval(client,main)
-        wait_for_ready(client,main)
-        return open_verification_slot(client,slot)
+        value=float(env.get('AMS_READBACK_SETTLE_SECONDS','1.5'))
+        if not .5<=value<=3.0:
+            raise ValueError()
+        return value
+    except (ValueError,TypeError):
+        print('Invalid AMS_READBACK_SETTLE_SECONDS; using 1.5s.',flush=True)
+        return 1.5
 
-def assign_slot(client,slot,manufacturer,profile,color,confirm,overrides=None,expected=None,progress=None,before_commit=None):
+def verify_after_commit(client,main,slot,mqtt_check=None):
+    # Benchmark fast readback without removing the verification or the single-commit rule.
+    fast=os.environ.get('AMS_FAST_READBACK','true').lower()=='true'
+    with timed('Readback GUI settle and detection'):
+        detection=wait_for_ready(client,main,stable_seconds=readback_settle_seconds())
+    # Check again before any readback click, sharing the ordinary GUI wait.
+    if mqtt_check is not None:
+        observed=mqtt_check()
+        if observed is not None: return observed
+    try:
+        with timed('Readback open verified slot'):
+            return open_verification_slot(client,slot,detection=detection if fast else None,expected_main=main)
+    except PrinterInfoPending:
+        # Recognized transient: use the original conservative settle window once,
+        # then one read-only retry. An ambiguous click never triggers a retry.
+        dismiss_retrieval(client,main)
+        with timed('Readback conservative retry settle'):
+            detection=wait_for_ready(client,main,stable_seconds=3.0)
+        if mqtt_check is not None:
+            observed=mqtt_check()
+            if observed is not None: return observed
+        return open_verification_slot(client,slot,detection=detection if fast else None,expected_main=main)
+
+def assign_slot(client,slot,manufacturer,profile,color,confirm,overrides=None,expected=None,progress=None,before_commit=None,after_commit_click=None,verify_committed=None,expected_profiles=None):
     if slot not in ('A1','A2','A3','A4') or not manufacturer or not profile or not (color=='auto' or re.fullmatch(r'#[0-9a-fA-F]{6}',color)):
         raise ValueError('Invalid slot, manufacturer, profile or RGB color')
     notify=progress or (lambda message,step,total: None)
@@ -337,8 +417,13 @@ def assign_slot(client,slot,manufacturer,profile,color,confirm,overrides=None,ex
     notify('Selecting filament profile…',2,6)
     if current['profile']!=profile:
         with timed("Profile selection"):
-            current,text=select_profile(client,main,material,manufacturer,profile,text)
+            if expected_profiles is not None:
+                current,text=select_profile(client,main,material,manufacturer,profile,text,expected_profiles=expected_profiles)
+            else:
+                current,text=select_profile(client,main,material,manufacturer,profile,text)
     notify('Setting filament color…',3,6)
+    if os.environ.get('AMS_TIMING','false').lower()=='true':
+        print(f"Color after profile selection: {current['color']}; requested {desired['color']}; picker {'needed' if current['color']!=desired['color'] else 'skipped'}",flush=True)
     if current['color']!=desired['color']:
         select_color(client,main,material,color.upper(),text)
     notify('Verifying pending settings…',4,6)
@@ -361,11 +446,40 @@ def assign_slot(client,slot,manufacturer,profile,color,confirm,overrides=None,ex
         with timed("Commit and wait for close"):
             with timed("Commit click including safety checks"):
                 click(client,material,point,settle=False)
+            # Clear reports only after the actual click has returned.
+            mqtt_ready=False
+            if after_commit_click is not None and verify_committed is not None:
+                try:
+                    after_commit_click()
+                    mqtt_ready=True
+                except Exception:
+                    pass # No shortcut without a successful invalidation.
             with timed("Wait for committed dialog to close"):
                 wait_closed(client,material)
         notify('Waiting for printer synchronization and verifying saved settings…',6,6)
+        def check_mqtt():
+            with timed('Passive MQTT assignment verification'):
+                try:
+                    active,children=layout(client.desktop())
+                    observed=verify_committed(slot,desired) if active['id']==main and active['focused'] and not children else None
+                except Exception:
+                    observed=None
+            if observed==desired:
+                return {'slot':slot,**observed,'status':'verified-readback','verification_source':'mqtt'}
+            return None
+        retry_mqtt=mqtt_ready and os.environ.get('AMS_MQTT_VERIFY_DURING_READBACK','false').lower()=='true'
+        if mqtt_ready:
+            result=check_mqtt()
+            if result is not None:
+                print(f'SUCCESS: {slot} MQTT readback: {desired}',flush=True)
+                return result
+            print('MQTT assignment readback unavailable or different; preparing GUI.',flush=True)
         with timed("Readback slot detection/open"):
-            _,wid,_=verify_after_commit(client,main,slot)
+            readback=verify_after_commit(client,main,slot,mqtt_check=check_mqtt) if retry_mqtt else verify_after_commit(client,main,slot)
+        if isinstance(readback,dict) and readback.get('verification_source')=='mqtt':
+            print(f'SUCCESS: {slot} MQTT readback during GUI preparation: {desired}',flush=True)
+            return readback
+        _,wid,_=readback
         with timed("Readback settings check"):
             observed,_=settings(client,wid)
         if observed!=desired: raise RuntimeError(f'Readback mismatch: {observed}')

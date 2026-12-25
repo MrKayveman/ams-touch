@@ -25,17 +25,36 @@ AMS_TEMPERATURE_UNIT=C
 # Live-tested English X11 profile; disable if unsupported.
 AMS_KEEPALIVE=true
 AMS_TIMING=false
+# Experimental faster readback: reuse fresh validated detection and settle 1.5s (false = original 3s).
+AMS_FAST_READBACK=true
+# 0.5–3.0 seconds; 1.5 is the previous live-tested value. 0.5 is experimental.
+AMS_READBACK_SETTLE_SECONDS=1.5
 AMS_FAST_COLOR=true
 AMS_QUICK_TABS=true
 AMS_ALT_HEX=true
 AMS_ALT_SELECT=true
+# Experimental direct X11 HEX entry (requires FAST_COLOR, ALT_HEX and ALT_SELECT).
+AMS_DIRECT_HEX_ENTRY=false
+# Reuse immediate preflight detection for the adjacent read-only activity check.
+AMS_REUSE_PREFLIGHT_DETECTION=true
 AMS_FAST_PROFILE=true
+# Experimental: replace preset-tab/brand fixed sleeps with exact catalog readiness checks.
+AMS_PROFILE_READY_POLL=false
 AMS_ADAPTIVE_SCROLL=true
 AMS_DIRECT_SCROLL=true
 
 # Optional passive LAN MQTT telemetry. No broker or Home Assistant required.
 # Disabled by default; never sends printer commands. Verified idle reports can authorize GUI reads.
 AMS_MQTT_ENABLED=false
+# Optional fast MQTT Read AMS; mount only the selected Studio account filament directory read-only.
+# AMS_MQTT_PRESET_DIR=/presets
+# Optional separate BBL/filament system-preset snapshot mounted read-only.
+# AMS_MQTT_SYSTEM_PRESET_DIR=/system-presets
+# AMS_MQTT_PRINTER_PROFILE=Bambu Lab P1S 0.4 nozzle
+# Experimental post-commit verification using a fresh exact MQTT report; GUI fallback.
+AMS_MQTT_VERIFY_ASSIGNMENT=false
+# Check once more after ordinary GUI preparation, before opening readback.
+AMS_MQTT_VERIFY_DURING_READBACK=false
 # AMS_MQTT_HOST=192.168.1.100
 # AMS_MQTT_SERIAL=YOUR_PRINTER_SERIAL
 # AMS_MQTT_ACCESS_CODE=YOUR_PRIVATE_PRINTER_LAN_ACCESS_CODE
@@ -48,3 +67,27 @@ AMS_MQTT_TLS_VERIFY=true
 # AMS_MQTT_TLS_LEGACY_CERT=true
 # Optional explicitly trusted isolated LAN test: AMS_MQTT_TLS_VERIFY=false
 AMS_MQTT_STALE_SECONDS=300
+
+# Optional faster profile tested on the maintainer's P1S/Unraid installation.
+# Edit the corresponding existing lines ABOVE (do not add duplicate settings).
+# Keep conservative defaults if your Studio version or desktop is incompatible.
+# AMS_FAST_READBACK=true
+# AMS_READBACK_SETTLE_SECONDS=0.5
+# AMS_FAST_COLOR=true
+# AMS_QUICK_TABS=true
+# AMS_ALT_HEX=true
+# AMS_ALT_SELECT=true
+# AMS_DIRECT_HEX_ENTRY=true
+# AMS_REUSE_PREFLIGHT_DETECTION=true
+# AMS_FAST_PROFILE=true
+# AMS_PROFILE_READY_POLL=true
+# AMS_ADAPTIVE_SCROLL=true
+# AMS_DIRECT_SCROLL=true
+# AMS_TIMING=true
+# Optional MQTT verification requires verified TLS and read-only preset mounts.
+# AMS_MQTT_PRESET_DIR=/presets
+# AMS_MQTT_SYSTEM_PRESET_DIR=/system-presets
+# AMS_MQTT_PRINTER_PROFILE=Bambu Lab P1S 0.4 nozzle
+# AMS_MQTT_VERIFY_ASSIGNMENT=true
+# AMS_MQTT_VERIFY_DURING_READBACK=true
+# See DEPLOYMENT.md and MQTT-TELEMETRY.md before enabling these options.

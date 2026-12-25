@@ -20,6 +20,9 @@ from .operations import operation_lock, OperationBusy
 from .scheduler import status, refresh_interval
 from .telemetry import Telemetry, start_from_env, temperature_unit_from_env
 from .activity import inspect as inspect_activity
+from . import usage
+from .timing import timed
+from .preset_lookup import resolve as resolve_presets
 
 SLOTS=('A1','A2','A3','A4')
 STARTUP_READ_TIMEOUT=600
@@ -50,8 +53,11 @@ class WebState:
     def __init__(self, data_dir='/data', factory=Pelorus, telemetry=None):
         self.telemetry=telemetry if telemetry is not None else Telemetry()
         self.temperature_unit=temperature_unit_from_env()
+        self.preset_dir=os.environ.get('AMS_MQTT_PRESET_DIR','')
+        self.system_preset_dir=os.environ.get('AMS_MQTT_SYSTEM_PRESET_DIR','')
+        self.printer_profile=os.environ.get('AMS_MQTT_PRINTER_PROFILE','')
         self.data=Path(data_dir); self.factory=factory
-        self.catalog=self.data/'filaments.json'; self.overrides=self.data/'colors.json'
+        self.catalog=self.data/'filaments.json'; self.overrides=self.data/'colors.json'; self.usage_file=self.data/'filament-usage.json'
         self.guard=threading.Lock(); self.slots=[]; self.job={'state':'idle','message':'Read AMS to begin.'}
         self.slot_cache=self.data/'slots.json'; self.cached=load_snapshot(self.slot_cache)
         if self.cached: self.job['message']='Saved AMS snapshot is unverified. Confirm printer idle and tap Read AMS to unlock editing.'
@@ -63,7 +69,14 @@ class WebState:
         try: data=json.loads(self.catalog.read_text())['manufacturers']
         except FileNotFoundError: return []
         overrides=load_overrides(self.overrides)
-        return [{'manufacturer':m,'profile':p,**suggest(m,p,overrides=overrides)} for m,ps in data.items() for p in ps]
+        history={}
+        for row in usage.ranked(usage.load(self.usage_file)):
+            history.setdefault((row['manufacturer'],row['profile']),[]).append({k:row[k] for k in ('color','count','last_used')})
+        return [{'manufacturer':m,'profile':p,**suggest(m,p,overrides=overrides),'usage':history.get((m,p),[])} for m,ps in data.items() for p in ps]
+    def reset_usage(self):
+        with self.guard:
+            if self.job['state']=='running': raise OperationBusy('An operation is already running')
+            with operation_lock(self.data): usage.reset(self.usage_file)
     def snapshot(self):
         with self.guard:
             return {'slots':list(self.slots),'cached_slots':self.cached if not self.slots else None,'job':dict(self.job),'catalog':status(self.catalog),'csrf':self.token,'telemetry':self.telemetry.snapshot(),'temperature_unit':self.temperature_unit,'printer':self.telemetry.printer_snapshot()}
@@ -93,7 +106,7 @@ class WebState:
                 self.job['message']='Startup AMS read skipped: verified MQTT required. Tap Read AMS when idle.'
                 print('Startup AMS read: skipped; verified MQTT required.',flush=True)
                 return None
-            self.job['message']='Automatic startup AMS read: waiting for verified printer idle.'
+            self.job.update(startup='waiting',message='Waiting for a current report confirming the printer and AMS are idle.')
             worker=threading.Thread(target=self.wait_for_startup_read,daemon=True)
             worker.start()
             return worker
@@ -112,6 +125,7 @@ class WebState:
             self.startup_cancel.wait(max(0,min(interval,deadline-time.monotonic())))
         with self.guard:
             if not self.startup_cancel.is_set() and self.job['state']=='idle':
+                self.job.pop('startup',None)
                 self.job['message']='Startup AMS read skipped: idle not verified in time. Tap Read AMS when idle.'
                 print('Startup AMS read: skipped; idle not verified or catalog unavailable.',flush=True)
             self.startup_cancel.set()
@@ -139,6 +153,7 @@ class WebState:
             # An accepted manual operation takes precedence over the startup waiter.
             self.startup_cancel.set()
             self.job={'state':'running','message':'Automatic startup AMS read: waiting for GUI lock...' if startup else 'Waiting for GUI lock...','action':action}
+            if startup: self.job['startup']='reading'
             if action=='refresh' and not status(self.catalog)['last_sync']:
                 self.job['initial_setup']=True
             threading.Thread(target=self.run,args=(dict(data),expected),daemon=True).start()
@@ -153,6 +168,82 @@ class WebState:
             self.progress(prefix+'Reading '+slot_label(s)+'...',i,len(SLOTS)); slots.append(read_slot(client,s))
         if data is not None: self.require_available(data)
         return slots
+    def profile_fingerprint(self,manufacturer,profile):
+        # The catalog scan captures whole profile panes, rejects duplicate lists.
+        # Recheck that the stored list is unique before using it for early clicks.
+        try:
+            brands=json.loads(self.catalog.read_text())['manufacturers']
+            names=brands[manufacturer]
+            if not isinstance(names,list) or not all(isinstance(n,str) and n for n in names):
+                return None
+            expected=frozenset(names)
+            if profile not in expected or len(expected)!=len(names):
+                return None
+            if any(brand!=manufacturer and frozenset(other)==expected for brand,other in brands.items()):
+                return None
+            return expected
+        except (OSError,ValueError,TypeError,KeyError,AttributeError):
+            return None
+
+    def mqtt_diagnostic(self,operation,reason):
+        if os.environ.get('AMS_TIMING','false').lower()=='true':
+            print(f'MQTT {operation}: {reason}',flush=True)
+
+    def resolve_mqtt_presets(self,report,operation,manufacturer=None):
+        args=(self.preset_dir,self.catalog,report,lambda reason:self.mqtt_diagnostic(operation,reason))
+        if self.system_preset_dir:
+            return resolve_presets(*args,manufacturer,self.system_preset_dir,self.printer_profile)
+        return resolve_presets(*args,manufacturer) if manufacturer is not None else resolve_presets(*args)
+
+    def fast_read(self,data):
+        # Only a read operation, and only with fresh verified idle and a complete
+        # resolved report. No GUI clicks, no MQTT publish, no changes to write guards.
+        if not (self.preset_dir or self.system_preset_dir) or data.get('idle_mode')!='auto':
+            self.mqtt_diagnostic('Read AMS','preset directory not configured or manual idle mode')
+            return None
+        if self.telemetry.printer_snapshot()['admission']!='auto':
+            self.mqtt_diagnostic('Read AMS','fresh verified idle not available')
+            return None
+        report=self.telemetry.slot_snapshot()
+        if report is None:
+            self.mqtt_diagnostic('Read AMS',self.telemetry.slot_snapshot_diagnostic())
+            return None
+        with timed('Resolve MQTT slot identities'):
+            rows=self.resolve_mqtt_presets(report,'Read AMS')
+        latest=self.telemetry.slot_snapshot()
+        if not rows: return None
+        if latest is None or latest['rows']!=report['rows']:
+            self.mqtt_diagnostic('Read AMS','report changed or expired during lookup')
+            return None
+        self.require_available(data)
+        return rows
+
+    def mqtt_verify_assignment(self,slot,desired,manufacturer=None):
+        # Caller has invalidated snapshots after the commit click returned.
+        # Require a newly received, complete, verified report; no waiting or publish.
+        if not (self.preset_dir or self.system_preset_dir):
+            return None
+        report=self.telemetry.slot_snapshot()
+        if report is None:
+            self.mqtt_diagnostic('assignment readback',self.telemetry.slot_snapshot_diagnostic())
+            return None
+        # Still require a full four-tray report, but verifying one changed slot
+        # does not depend on resolving the identities of unrelated spools.
+        if slot not in SLOTS: return None
+        selected=tuple(r for r in report['rows'] if r[0]==SLOTS.index(slot))
+        if len(selected)!=1: return None
+        rows=self.resolve_mqtt_presets({**report,'rows':selected},'assignment readback',manufacturer)
+        latest=self.telemetry.slot_snapshot()
+        if not rows: return None
+        if latest is None or latest['rows']!=report['rows']:
+            self.mqtt_diagnostic('assignment readback','report changed or expired during lookup')
+            return None
+        observed=next(({k:r[k] for k in ('profile','color')} for r in rows if r['slot']==slot),None)
+        if observed!=desired:
+            self.mqtt_diagnostic('assignment readback','reported profile or color differs from requested settings')
+            return None
+        return observed
+
     def run(self,data,expected):
         action=data['action']; new_slots=None; catalog_saved=False
         try:
@@ -161,33 +252,65 @@ class WebState:
                     raise ValueError('Initial catalog refresh required')
                 self.require_available(data)
                 (self.data/'refresh-approval.json').unlink(missing_ok=True)
-                client=self.factory()
-                self.progress("Checking Bambu Studio windows and Device tab...")
-                preflight(client)
-                if inspect_activity(client).get('state') in ('running','paused','busy'):
-                    raise PrinterUnavailable('Bambu Studio shows active printing; wait until idle.')
-                self.require_available(data)
                 if action=='read':
-                    new_slots=self.read_all(client,data=data)
-                    message='All four slots read. No changes submitted.'
-                elif action=='refresh':
-                    self.progress('Scanning filament catalog...')
-                    def scan_progress(*args, **kwargs):
-                        self.require_available(data)
-                        self.progress(*args, **kwargs)
-                    save_catalog(self.catalog,scan(client,progress=scan_progress)); catalog_saved=True
-                    # Keep the same GUI lock and idle confirmation for both read-only phases.
-                    new_slots=self.read_all(client,'Catalog refreshed. ',data=data)
-                    message='Catalog refreshed and all four AMS slots read. No changes submitted.'
+                    self.progress('Checking complete MQTT slot report...')
+                    new_slots=self.fast_read(data)
+                if new_slots is not None:
+                    message='All four slots read from verified local MQTT. No changes submitted.'
+                    print('AMS read: complete local MQTT snapshot resolved; GUI not used.',flush=True)
                 else:
-                    self.progress('Checking '+slot_label(data['slot'])+' and applying confirmed settings...')
-                    result=assign_slot(client,data['slot'],data['manufacturer'],data['profile'],data['color'],lambda:True,expected=expected,progress=self.progress,before_commit=lambda:self.require_available(data))
-                    if result['status'] not in ('no-change','verified-readback'): raise RuntimeError('Assignment not verified')
-                    new_slots=[{**x,**{k:result[k] for k in ('profile','color')}} if x['slot']==data['slot'] else x for x in self.slots]
-                    message='Verified '+slot_label(data['slot'])+'.' if result['status']=='verified-readback' else 'No change needed.'
-                    if data.get('remember'):
-                        try: remember(self.overrides,data['manufacturer'],data['profile'],data['color'])
-                        except Exception: message+=' Color preference could not be saved.'
+                    if action=='read' and (self.preset_dir or self.system_preset_dir):
+                        print('AMS read: MQTT snapshot unavailable or ambiguous; using GUI.',flush=True)
+                    client=self.factory()
+                    self.progress("Checking Bambu Studio windows and Device tab...")
+                    with timed('WebUI GUI preflight'):
+                        detection=preflight(client)
+                    with timed('WebUI GUI activity inspection'):
+                        if os.environ.get("AMS_REUSE_PREFLIGHT_DETECTION","true").lower()=="true" and isinstance(detection,tuple) and len(detection)==3:
+                            activity=inspect_activity(client,detection=detection)
+                        else:
+                            activity=inspect_activity(client)
+                    if activity.get('state') in ('running','paused','busy'):
+                        raise PrinterUnavailable('Bambu Studio shows active printing; wait until idle.')
+                    self.require_available(data)
+                    if action=='read':
+                        with timed('WebUI Read AMS four slots'):
+                            new_slots=self.read_all(client,data=data)
+                        message='All four slots read. No changes submitted.'
+                    elif action=='refresh':
+                        self.progress('Scanning filament catalog...')
+                        def scan_progress(*args, **kwargs):
+                            self.require_available(data)
+                            self.progress(*args, **kwargs)
+                        save_catalog(self.catalog,scan(client,progress=scan_progress)); catalog_saved=True
+                        # Keep the same GUI lock and idle confirmation for both read-only phases.
+                        new_slots=self.read_all(client,'Catalog refreshed. ',data=data)
+                        message='Catalog refreshed and all four AMS slots read. No changes submitted.'
+                    else:
+                        self.progress('Checking '+slot_label(data['slot'])+' and applying confirmed settings...')
+                        self.telemetry.invalidate_slot_snapshot()
+                        options={}
+                        if (self.preset_dir or self.system_preset_dir) and os.environ.get('AMS_MQTT_VERIFY_ASSIGNMENT','false').lower()=='true':
+                            options=dict(after_commit_click=self.telemetry.invalidate_slot_snapshot,verify_committed=lambda slot,desired:self.mqtt_verify_assignment(slot,desired,data['manufacturer']))
+                        if os.environ.get('AMS_PROFILE_READY_POLL','false').lower()=='true':
+                            fingerprint=self.profile_fingerprint(data['manufacturer'],data['profile'])
+                            if fingerprint is not None: options['expected_profiles']=fingerprint
+                            else: print('Profile readiness: catalog fingerprint unavailable; using normal pacing.',flush=True)
+                        try:
+                            with timed('WebUI assignment workflow'):
+                                result=assign_slot(client,data['slot'],data['manufacturer'],data['profile'],data['color'],lambda:True,expected=expected,progress=self.progress,before_commit=lambda:self.require_available(data),**options)
+                        finally:
+                            self.telemetry.invalidate_slot_snapshot() # Require a subsequent report after any attempted assignment.
+                        if result['status'] not in ('no-change','verified-readback'): raise RuntimeError('Assignment not verified')
+                        new_slots=[{**x,**{k:result[k] for k in ('profile','color')}} if x['slot']==data['slot'] else x for x in self.slots]
+                        message='Verified '+slot_label(data['slot'])+'.' if result['status']=='verified-readback' else 'No change needed.'
+                        if result.get('verification_source')=='mqtt': message='Verified '+slot_label(data['slot'])+' via MQTT.'
+                        if result['status']=='verified-readback' and (result['profile']!=expected['profile'] or result['color'].upper()!=expected['color'].upper()):
+                            try: usage.record(self.usage_file,data['manufacturer'],result['profile'],result['color'])
+                            except Exception: message+=' Usage history could not be saved.'
+                        if data.get('remember'):
+                            try: remember(self.overrides,data['manufacturer'],data['profile'],data['color'])
+                            except Exception: message+=' Color preference could not be saved.'
                 if new_slots is not None:
                     candidate={'saved_at':datetime.now(timezone.utc).isoformat(),'slots':new_slots}
                     if valid_snapshot(candidate):
@@ -238,13 +361,18 @@ def handler_for(state, username, password):
             except Exception: self.send(500,{'error':'Unable to read application data'})
         def do_POST(self):
             if not self.auth(): return
-            if self.path!='/api/operation': return self.send(404,{'error':'Not found'})
+            if self.path not in ('/api/operation','/api/usage/reset'): return self.send(404,{'error':'Not found'})
             if not hmac.compare_digest(self.headers.get('X-AMS-CSRF',''),state.token): return self.send(403,{'error':'Missing or expired request token. Reload page.'})
             if self.headers.get('Content-Type','').split(';')[0]!='application/json': return self.send(415,{'error':'JSON required'})
             try:
                 size=int(self.headers.get('Content-Length','0'))
                 if not 0<size<=8192: raise ValueError('Invalid request size')
-                data=json.loads(self.rfile.read(size)); state.start(data); self.send(202,{'accepted':True})
+                data=json.loads(self.rfile.read(size))
+                if self.path=='/api/usage/reset':
+                    if not isinstance(data,dict) or set(data)!={'confirmed'} or data['confirmed'] is not True: raise ValueError('Confirm usage history reset')
+                    state.reset_usage(); self.send(200,{'reset':True})
+                else:
+                    state.start(data); self.send(202,{'accepted':True})
             except OperationBusy as exc: self.send(409,{'error':str(exc)})
             except (ValueError,TypeError) as exc: self.send(400,{'error':str(exc)})
             except Exception: self.send(500,{'error':'Operation could not start'})
