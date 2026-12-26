@@ -1,29 +1,36 @@
-# AMS-Touch v0.1.6 — AMS viewport recovery
+# AMS-Touch v0.1.7 — optional Unraid follower management
 
-A patch release for [#25](https://github.com/MrKayveman/ams-touch/issues/25), which could prevent GUI-backed reads and filament changes when the Bambu Studio AMS viewport extended outside its virtual desktop.
+A host-side maintenance release for [#20](https://github.com/MrKayveman/ams-touch/issues/20). It makes the existing opt-in live dependency mode easier to install, maintain and remove without manually configuring an Unraid User Script.
 
-## What's fixed
+## What's new
 
-- Safely detect the five edit icons within the visible portion of a clipped AMS viewport. Refuse clicks if the required icon geometry or confidence cannot be verified.
-- Show a specific viewport error rather than the generic Bambu Studio not ready message.
-- Optional automatic window fitting and display growth before a GUI operation. When Selkies Wayland exposes no larger advertised XRandR mode, use its native resize command on a recognized HEADLESS virtual output.
-- Calculate the requested resolution from the actual viewport and display geometry. Never shrink the display, resize a physical output or proceed without fresh icon verification.
+- Automatically install a persistent Unraid User Scripts schedule, or adopt a recognized existing legacy follower without duplication.
+- Configurable polling interval (default one minute), status, disable/enable, and uninstall commands.
+- Persistent maintenance marker prevents queued follower jobs from restarting AMS-Touch while disabled.
+- Validate the actual Compose container and restart policy before activation; preserve unrelated User Scripts, refuse ambiguous configuration, and attempt rollback on reported scheduler errors.
+- Existing explicit and boot-only modes are unchanged. Ordinary Docker hosts can still schedule the same host-side reconciliation script manually.
 
-## Enable automatic recovery
+## Getting started
 
-The clipped-viewport detector is enabled automatically. To opt into recovery on a dedicated virtual Studio desktop, add these settings to your existing `env.local`:
+On the Docker host, with the printer idle, Bambu Studio reserved, and a configured live-mode Compose service:
 
-```ini
-AMS_GUI_AUTO_RECOVER_WINDOW=true
-AMS_GUI_AUTO_RESIZE_DISPLAY=true
+```sh
+sh scripts/manage-follower.sh install bambustudio
+sh scripts/manage-follower.sh status
 ```
 
-Both switches default to false. Recreate AMS-Touch to apply changes. The second switch may change the remote desktop size; incompatible setups should leave it disabled and adjust the desktop manually.
+Before maintenance:
 
-## Upgrade and validation
+```sh
+sh scripts/manage-follower.sh disable
+# Perform maintenance.
+sh scripts/manage-follower.sh enable
+```
 
-Builds locally as `ams-touch:0.1.6`. Preserve your existing environment, certificate/secret mounts, Compose customization and persistent data. See [DEPLOYMENT.md](DEPLOYMENT.md) and [config.example](config.example).
+See [FOLLOWER.md](FOLLOWER.md) for prerequisites, backups, migration, interval selection, manual-stop behavior and rollback. See [DEPLOYMENT.md](DEPLOYMENT.md) for application upgrades. Never expose the Docker socket to the AMS-Touch container.
 
-Maintainer confirmed the viewport fix on FrankenNAS with the original P1S/AMS setup; 86 focused regression tests passed with OpenCV mocked. Full real-image regression and compatibility outside that setup remain outstanding.
+## Validation
 
-No changes to MQTT, the touchscreen picker, existing assignment/readback safety checks, or printer firmware. No MQTT writes and no mid-print edits.
+11 mocked Python host-script regression checks and 20 PHP fixture checks passed; real CLI entry-point execution was verified separately. The maintainer verified adoption, fresh install, enable/disable, uninstall/reinstall, repeated install, scheduled restart, CLI and WebUI upstream start/stop and preserved unrelated scripts and schedules on FrankenNAS. In one scheduled restart test AMS-Touch was observed running again within five seconds after the stop completed; polling delay varies with schedule timing. The installed follower survived a real host reboot and AMS-Touch started with Bambu Studio. Unraid reported an unclean shutdown because the cache mount remained busy; investigation is ongoing and a clean post-install shutdown has not yet been verified.
+
+No changes to the touchscreen, MQTT, GUI assignments or printer safety constraints. No automatic installer for other Linux schedulers and no native Unraid Docker-column changes are included.

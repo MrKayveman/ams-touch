@@ -1,8 +1,11 @@
-# AMS-Touch 0.1.6 — deployment and release checklist
+# AMS-Touch 0.1.7 — deployment and release checklist
 
-This patch extends v0.1.5 with clipped-viewport detection and opt-in automatic GUI geometry recovery. The catalog-driven picker, local verified-use history and performance shortcuts are unchanged. Printer admission remains guarded; all writes remain GUI-driven.
-Existing startup policy and live container-state following are unchanged. It builds the
-`ams-touch:0.1.6` local Docker image. No registry image is required.
+This release adds optional host-side Unraid User Scripts follower management
+([#20](https://github.com/MrKayveman/ams-touch/issues/20)). The viewport recovery,
+catalog-driven picker, local verified-use history and assignment safety remain
+unchanged. Automatic scheduler installation is opt-in; regular Docker hosts
+retain the existing manual scheduling workflow. See [FOLLOWER.md](FOLLOWER.md).
+The release image is `ams-touch:0.1.7`; no registry image is required.
 
 ## Existing installations: back up and upgrade
 
@@ -10,20 +13,20 @@ Existing startup policy and live container-state following are unchanged. It bui
    assignment. Reserve the Bambu Studio GUI. Do not run two instances against
    the same GUI. Keep the existing upstream Bambu Studio container.
 2. Locate your current Compose project and persistent `/data` bind mount.
-   Disable any live follower schedule, then stop only AMS-Touch. Use the same
+   Disable any live follower schedule, then stop only AMS-Touch. For a managed Unraid follower, use `sh scripts/manage-follower.sh disable`; for a legacy/manual schedule, disable it using the existing scheduler. Back up any host scheduler configuration separately (see FOLLOWER.md). Use the same
    Compose project name, configuration and
    persistent data path as before. Back up the complete install directory,
    including env.local and data, to a private location outside that directory.
    If AMS_DATA_DIR is an external path or symlink, back up its actual contents
    separately. Do not share a backup or env.local; they contain secrets.
-3. Obtain the v0.1.6 source ZIP from GitHub
+3. Obtain the v0.1.7 source ZIP from GitHub
    and extract it into a separate staging directory. Copy the project files
    from its extracted root into your existing source directory (GitHub's
    generated archive has a top-level project folder). The source contains no
    env.local, persistent data, TLS keys, private screenshots, build cache, or
    Git metadata. Do not replace env.local with config.example or overwrite
    local Compose adjustments (e.g. custom CA mounts). Update the existing
-   ams-touch image tag to ams-touch:0.1.6 while preserving local Compose overrides.
+   ams-touch image tag to ams-touch:0.1.7 while preserving local Compose overrides.
 4. Validate configuration, build, run the unit tests using the real image
    dependencies, then start the service. Existing port, restart policy and
    volume mappings come from env.local and Compose. For the optional startup
@@ -33,9 +36,10 @@ Existing startup policy and live container-state following are unchanged. It bui
 Example for an existing installation (from its Compose directory; include
 your usual `-p PROJECT` option on every Compose command if applicable):
 
+    # Disable the existing host follower first, if configured.
     docker compose --env-file env.local stop ams-touch
     umask 077
-    backup="../ams-touch-pre-0.1.6-$(date +%Y%m%d-%H%M%S).tar.gz"
+    backup="../ams-touch-pre-0.1.7-$(date +%Y%m%d-%H%M%S).tar.gz"
     tar -czf "$backup" .
     # Only after the backup succeeds, extract the downloaded source
     # archive into a separate directory and copy its project files.
@@ -45,12 +49,15 @@ your usual `-p PROJECT` option on every Compose command if applicable):
     chmod -R a+rX tests scripts
     docker run --rm --network none --entrypoint python \
       -v "$PWD/tests:/app/tests:ro" -v "$PWD/scripts:/app/scripts:ro" \
-      ams-touch:0.1.6 -m unittest discover -s tests -p 'test_*.py'
+      ams-touch:0.1.7 -m unittest discover -s tests -p 'test_*.py'
     # Continue only if validation passes:
     # For explicit mode only:
     docker compose --env-file env.local up -d
     # For follow or live mode, instead run:
     # sh scripts/compose-up.sh bambustudio
+    # For managed live following, once the rebuild validates:
+    # sh scripts/manage-follower.sh enable
+    # For a legacy schedule, re-enable it or adopt it as in FOLLOWER.md.
     docker compose --env-file env.local logs --tail 100 ams-touch
 
 The isolated test container has no Pelorus credentials, production data or
@@ -155,7 +162,7 @@ running.
    - Missing/unavailable containers and transitional states are deferred; do
      not confuse a running container with a ready printer.
 3. Fresh browser load must retain the normal read-only cached state and
-   still require manual idle acknowledgement before any read/edit.
+   still enforce verified MQTT idle or the documented manual idle fallback; automatic startup reads require fresh verified idle and a valid catalog.
 4. Disable/suspend the scheduled follower before intentionally stopping
    AMS-Touch, upgrades, or rollback. Otherwise it may start AMS-Touch
    again whenever Bambu Studio is running.
@@ -163,23 +170,20 @@ running.
 ## Rollback
 
 If validation or a live operation fails, disable the live follower schedule
-first (if enabled), stop only the 0.1.6 service and use
+first (if enabled), stop only the 0.1.7 service and use
 the private backup. Restore the prior source, Compose and environment from
 that backup, keeping any newer data you need in a separate private copy
 before replacing it. Restore an external /data backup separately if needed.
 Run Compose with the original project name and original configuration. Do
-not run two copies at once. Never blindly resend an uncertain assignment.
+not run two copies at once. Never blindly resend an uncertain assignment. If reverting the scheduler too, follow the host-side rollback in [FOLLOWER.md](FOLLOWER.md); do not blindly restore an old schedule over unrelated changes.
 
 ## Release scope and verification
 
-- Version file, Python __version__, local Compose tag and UI badge are
-  aligned to 0.1.6. Existing public screenshots depict prior versions.
+- Version file, Python version, Compose tag and UI badge are aligned to 0.1.7. Existing public screenshots depict prior versions.
 - #14: maintainer verified live RH/temperature on P1S/AMS in cloud mode, including the grade overlay, receipt timestamp and compact tablet sidebar. Unit selection has offline regression coverage. Extended printing/reconnect tests and wider hardware compatibility remain outstanding.
-- #19 is a prior patch target. Live following was verified on the
-  maintainer's Unraid 7.4.1 host with manual reconciliation and scheduled
-  Docker-tab start/stop. Graceful reboot testing was deferred during a parity
-  check; #19 stays open for that verification. Boot-only mode was tested
-  with a mocked CLI. #2, #15 and #20 remain open; #17 is implemented and its default-enabled startup read was verified on FrankenNAS. #23 detailed live-state regression checks remain.
+- #19: prior live-mode graceful host reboot verified on FrankenNAS; boot-only policy and explicit mode have mocked regression coverage. A real boot-only mode reboot has not been performed.
+- #20: 11 isolated Python shell regression checks and 20 PHP fixture checks passed; PHP CLI invocation was separately verified after correcting the entry-point guard. Live Unraid adoption, disable/enable, uninstall/reinstall, repeated installation, CLI and WebUI upstream start/stop, scheduled restart and unchanged unrelated scripts/schedules verified. The installed scheduler persisted across a real host reboot and both containers started. The host reported an unclean shutdown after the busy cache mount failed to unmount; root cause remains undetermined. Clean post-install shutdown remains unverified. No automatic scheduler installer on other hosts.
+- #2: automatic idle-gated catalog refresh remains outstanding; #15, #17 and #23 are implemented as documented, with remaining wider compatibility and safety validation.
 - Earlier v0.1.1 functionality (including #1, #3, #4, #5 and #13) is unchanged.
 - In this preparation executor, Docker and OpenCV are unavailable. Run the
   complete real-image suite using the command above, then test on the NAS.

@@ -15,6 +15,7 @@ command -v flock >/dev/null 2>&1 || fail 'Live follow requires the host flock ut
 umask 077
 exec 9> .ams-follow.lock
 flock -n 9 || exit 0
+[ ! -e .ams-follow.disabled ] || exit 0
 # Use the configured Compose project (including COMPOSE_PROJECT_NAME, if set).
 target=$(compose ps -a -q ams-touch 2>/dev/null) || exit 0
 [ -n "$target" ] || exit 0

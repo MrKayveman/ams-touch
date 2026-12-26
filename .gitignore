@@ -16,3 +16,5 @@ __pycache__/
 .ams-follow.lock
 
 .env.local.restart.*
+
+.ams-follow.disabled

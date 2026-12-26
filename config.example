@@ -3,6 +3,9 @@ AMS_BIND_IP=127.0.0.1
 AMS_PORT=8080
 AMS_DATA_DIR=./data
 # Host startup: explicit (default), follow (boot policy), or live (scheduled host follower).
+# For optional Unraid scheduler installation, see FOLLOWER.md. The host manager
+# is not run from this container; selecting live alone does not install a schedule.
+# Persist any custom COMPOSE_PROJECT_NAME here; do not rely on shell exports.
 AMS_RESTART_MODE=explicit
 AMS_RESTART_POLICY=unless-stopped
 PELORUS_URL=https://YOUR_BAMBU_STUDIO_HOST:3001/api/pelorus

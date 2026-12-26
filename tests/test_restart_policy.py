@@ -207,6 +207,18 @@ class RestartPolicy(unittest.TestCase):
                 _, calls = self.run_script("follow-bambu.sh", **extra)
                 self.assertFalse(any(a[0] in ("start", "stop") for a in calls))
 
+    def test_live_follower_maintenance_marker(self):
+        self.write_config("live", "no")
+        marker = self.root / ".ams-follow.disabled"
+        marker.write_text("disabled\n")
+        result, calls = self.run_script("follow-bambu.sh", MOCK_UP="running", MOCK_AMS="exited")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse(any(a[0] in ("start", "stop") for a in calls))
+        marker.unlink()
+        result, calls = self.run_script("follow-bambu.sh", MOCK_UP="running", MOCK_AMS="exited")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(["start", "bbbb"], calls)
+
     def test_live_follower_disabled_by_mode_or_policy(self):
         for mode, policy in [("explicit", "no"), ("follow", "no"), ("live", "always")]:
             self.write_config(mode, policy)

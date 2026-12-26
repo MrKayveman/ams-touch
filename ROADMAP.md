@@ -20,9 +20,12 @@
 - Make all selection, navigation, review and confirmation controls usable on the 1200 × 600 tablet. Preserve printer eligibility checks, physical filament/Studio reservation confirmation, GUI locks and verified readback.
 - Continue wider fresh-install, upgrade, tablet and MQTT readback validation after the maintainer’s successful live GUI assignment tests.
 
+## v0.1.7 — host-side follower management
+- Automate Unraid User Scripts scheduler installation, adoption, enabling/disabling and removal ([#20](https://github.com/MrKayveman/ams-touch/issues/20)); verified live on FrankenNAS, post-install reboot persistence verified; a clean shutdown remains unverified because the host cache mount failed to unmount. Manual scheduling remains supported on other hosts.
+- The prior live-mode reboot test for [#19](https://github.com/MrKayveman/ams-touch/issues/19) passed; boot-only mode has mocked regression coverage.
+
 ## Later / ongoing
-- Validate the v0.1.2 Unraid boot and optional live-dependency fix on a real host reboot ([#19](https://github.com/MrKayveman/ams-touch/issues/19)). Live scheduled start/stop is verified.
-- Automate installation/removal of the host-side dependency scheduler ([#20](https://github.com/MrKayveman/ams-touch/issues/20)).
+- Explore an optional Unraid companion plugin/Community Applications integration that displays the actual follower state in the Docker UI without altering core Unraid files. No native column modification is included in v0.1.7.
 - Implement slot-level edit authorization during printing: maintainer confirmed Bambu Studio permits unused-slot changes, but verify backup slots, complete mapping and reconnect/missed mapping behavior before allowing writes in AMS-Touch.
 - Automatic AMS refresh, idle-gated catalog synchronization, reconnection. The configurable 30-minute catalog due interval is implemented in 0.1.1; unattended idle-only catalog scans remain open ([#2](https://github.com/MrKayveman/ams-touch/issues/2)).
 - Expand telemetry validation to sustained printing, real reconnects, additional firmware and AMS models; maintain read-only semantics.

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.7 — optional Unraid dependency follower management
+
+- Implement host-only Unraid User Scripts scheduler management for [#20](https://github.com/MrKayveman/ams-touch/issues/20): install/adopt, status, disable/enable, configurable minute interval and uninstall.
+- Adopt an exact legacy follower without rewriting its existing wrapper; repeated installation does not create duplicates. Preserve other User Scripts and reject ambiguous configuration.
+- Guard maintenance with a persistent disable marker under the existing reconciliation lock. No independent Docker restart policy in live mode, no global Auto Start list changes, no Docker socket inside AMS-Touch.
+- Validate live mode and Docker container identity before activation; stage scheduler files and attempt rollback on reported failure.
+- 11 mocked Python host-script regression checks and 20 PHP fixture checks passed. CLI invocation, fresh installation, adoption, disable/enable, uninstall/reinstall, repeated install, scheduled execution, upstream CLI/WebUI start/stop and preservation of unrelated scripts and schedules passed on FrankenNAS. The installed schedule persisted across a real host reboot and both containers started. Unraid reported an unclean shutdown after the cache mount remained busy; the root cause is under investigation, so a clean post-install shutdown is not yet verified.
+- Ordinary Docker hosts retain manual scheduling. No changes to UI, MQTT, printer safety, or assignment behavior.
+
 ## 0.1.6 — AMS viewport recovery
 
 - Fix [#25](https://github.com/MrKayveman/ams-touch/issues/25): safely intersect partially off-screen AMS viewports with screenshot bounds, preserve scaling and coordinate guards, and require all five aligned edit icons.

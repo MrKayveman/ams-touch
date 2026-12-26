@@ -2,7 +2,7 @@
 
 A lightweight, touch-first control panel for changing filament profiles and colors on a Bambu Lab P1S with one original four-slot AMS. Reuse an old tablet, or use a richer dashboard on a modern computer.
 
-**v0.1.6 — AMS viewport recovery.** [Latest release](https://github.com/MrKayveman/ams-touch/releases/tag/v0.1.6) · [Release notes](RELEASE-NOTES.md) · [Upgrade and rollback](DEPLOYMENT.md). Unofficial community project; not affiliated with Bambu Lab or LinuxServer.io. Tested on one printer and deployment. Not a replacement for Bambu Studio.
+**v0.1.7 — host-side follower management.** [Releases](https://github.com/MrKayveman/ams-touch/releases) · [Release notes](RELEASE-NOTES.md) · [Upgrade and rollback](DEPLOYMENT.md). Unofficial community project; not affiliated with Bambu Lab or LinuxServer.io. Tested on one printer and deployment. Not a replacement for Bambu Studio.
 
 ## Why AMS-Touch?
 
@@ -141,10 +141,9 @@ sh scripts/compose-up.sh bambustudio
 ```
 
 Substitute your actual Bambu Studio container name. If you use a custom
-Compose project name, use the same `COMPOSE_PROJECT_NAME` environment variable
-for the helper and scheduler that you use for deployment (or configure it in
-env.local). Do not export `AMS_RESTART_MODE` or `AMS_RESTART_POLICY` from the
-shell; edit env.local instead. The helper atomically persists the resolved
+Compose project name, persist `COMPOSE_PROJECT_NAME` in env.local so the helper,
+manager and scheduled job target the same project. Do not export
+`AMS_RESTART_MODE` or `AMS_RESTART_POLICY` from the shell; edit env.local instead. The helper atomically persists the resolved
 policy in env.local, so future regular Compose builds do not revert it.
 It refuses ambiguous configuration rather than overwriting unrelated settings.
 Back up env.local before changing modes. Legacy env.local without a mode is
@@ -157,34 +156,35 @@ overridden.
   An explicit stop suppresses engine restarts until Docker restarts or the
   container is manually started. Unraid's own Auto Start list is authoritative
   when present; the helper only reads it. There is no startup ordering guarantee.
-- **Live following:** after setting `AMS_RESTART_MODE=live`, disable AMS-Touch's
-  separate Unraid Auto Start toggle (leave Bambu Studio's toggle as desired).
-  Run the helper above to build/create AMS-Touch without unconditionally
-  starting it and reconcile once. Then schedule this command on the host,
-  preferably every minute (Unraid User Scripts, Custom schedule `* * * * *`,
-  or an equivalent persistent host scheduler):
+- **Live following:** set `AMS_RESTART_MODE=live`, disable AMS-Touch's separate
+  Unraid Auto Start toggle if present (leave Bambu Studio's toggle as desired),
+  and run the helper above to build/create the target and reconcile once.
+  On Unraid with User Scripts installed, use the optional host-only manager
+  introduced in v0.1.7:
 
   ```sh
-  cd /path/to/ams-touch
-  sh scripts/follow-bambu.sh bambustudio
+  sh scripts/manage-follower.sh install bambustudio
+  sh scripts/manage-follower.sh status
   ```
 
-  Use the deployed source directory and matching Compose project. The host
-  needs Docker Compose and `flock`. The follower does not run inside AMS-Touch.
-  There can be a delay of up to the scheduler interval (plus startup time).
-  It does not create missing containers, start/stop Bambu Studio, click Studio,
-  or read/write filament settings. Missing, restarting, paused or uncertain
-  containers cause deferral; when Bambu Studio is confirmed stopped, the
-  follower stops a running AMS-Touch. If Bambu Studio is running, an explicitly
-  stopped AMS-Touch will be started again at the next reconciliation.
-  A running Bambu Studio container does not guarantee the printer or GUI is
-  ready; ordinary confirmed manual operations remain required.
-  Pause/disable the host schedule before maintenance, changing modes, or
-  intentionally keeping AMS-Touch stopped. For live-mode rebuilds, rerun the
-  helper rather than unconditional `compose up -d`.
+  The default interval is one minute; an existing supported schedule is
+  preserved unless you supply an interval. Existing exact legacy wrappers
+  are adopted without duplication. The manager supports `disable`, `enable`,
+  and `uninstall`. See [Follower management](FOLLOWER.md) for prerequisites,
+  migration, maintenance, backups and recovery. Ordinary Docker hosts can
+  still use a persistent manual host schedule running
+  `sh scripts/follow-bambu.sh bambustudio` from the deployed project directory.
+
+  There can be a delay of up to one scheduler interval plus operation time.
+  Missing, restarting, paused or uncertain containers cause deferral.
+  If Bambu Studio is running, an explicitly stopped AMS-Touch will be
+  restarted at the next reconciliation. Disable the follower *before*
+  intentionally stopping AMS-Touch or performing maintenance. For live-mode
+  rebuilds use the helper, not unconditional Compose up.
 
 No helper edits Unraid's global Auto Start list or mounts the Docker socket
-inside AMS-Touch. No unattended GUI reads or assignments are enabled.
+inside AMS-Touch. The follower does not control Bambu Studio or the printer;
+the independent, idle-gated startup read setting continues to apply.
 Keep credentials and appdata in persistent storage, not /tmp.
 
 Open `http://YOUR-LAN-IP:8080/` using the configured WebUI credentials (or access through a trusted HTTPS reverse proxy). **HTTP Basic credentials travel unencrypted on HTTP.** Prefer HTTPS, restrict access to trusted devices, and never expose either service directly to the internet.
