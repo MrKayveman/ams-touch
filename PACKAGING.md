@@ -92,8 +92,13 @@ Use a trusted CA read-only mount if required (see step 4 below); the optional ho
    to `/data`, and select an unused host port (for example, 18080). Keep the
    template's independent start, bridge network, no privilege, all capabilities
    dropped, and no-new-privileges settings. Set unique WebUI credentials and
-   the actual Pelorus address and credentials. Masking secrets in the UI does
-   not encrypt Docker environment variables.
+   the actual Pelorus address (for example, `https://YOUR_UNRAID_IP:3001/api/pelorus`).
+   The Bambu Studio container WebUI username and password are its `CUSTOM_USER`
+   and `PASSWORD` values, used to authenticate the browser-based desktop
+   and Pelorus API. They are **not** the Bambu Lab cloud account login.
+   The AMS-Touch WebUI uses its own separate credentials. Masking secrets in
+   the UI does not encrypt Docker environment variables; Unraid may display
+   them in the Docker command output, so do not share that output.
 4. Keep TLS verification enabled using a trusted certificate. For local
    self-signed Pelorus certificates, mount a trusted CA file read-only at
    `/certs/pelorus-ca.pem`, set `PELORUS_CA_FILE=/certs/pelorus-ca.pem`, and
