@@ -14,6 +14,7 @@ module = ast.parse(pathlib.Path("ams_touch/__init__.py").read_text())
 values = [ast.literal_eval(node.value) for node in module.body if isinstance(node, ast.Assign)
           and any(isinstance(target, ast.Name) and target.id == "__version__" for target in node.targets)]
 assert values == [version], (values, version)
+assert f'class="tag">{version}</span>' in pathlib.Path("ams_touch/static/index.html").read_text(), "UI badge must match VERSION"
 assert re.search(r"(?m)^\s*image:\s*ams-touch:" + re.escape(version) + r"\s*$",
                  pathlib.Path("compose.yaml").read_text()), "Compose image tag must match VERSION"
 template = ET.parse("packaging/unraid/ams-touch.xml").getroot()
@@ -24,6 +25,12 @@ configs = template.findall("Config")
 assert len({c.get("Target") for c in configs}) == len(configs)
 assert all(len(c.attrib) == 9 for c in configs)
 assert all(c.get("Mask") == "true" and not c.get("Default") for c in configs if "PASSWORD" in c.get("Target", ""))
+expected = {"AMS_DIRECT_SCROLL":"true","AMS_FAST_COLOR":"true","AMS_FAST_READBACK":"true","AMS_ALT_SELECT":"true","AMS_ALT_HEX":"true","AMS_READBACK_SETTLE_SECONDS":"0.5","AMS_FAST_PROFILE":"true","AMS_DIRECT_HEX_ENTRY":"true","AMS_PROFILE_READY_POLL":"true","AMS_QUICK_TABS":"true"}
+config = dict(line.split("=", 1) for line in pathlib.Path("config.example").read_text().splitlines() if line and not line.startswith("#") and "=" in line)
+by_target = {c.get("Target"): c for c in configs}
+for key, value in expected.items():
+    assert config.get(key) == value, (key, "config.example mismatch")
+    assert by_target[key].get("Default").split("|")[0] == value and by_target[key].get("Display") == "advanced", (key, "template mismatch")
 assert ET.parse("packaging/unraid/ca_profile.xml").getroot().findtext("Profile").strip()
 ET.parse("packaging/unraid/icon.svg")
 PY
@@ -35,6 +42,10 @@ docker build --platform linux/amd64 \
 test "$(docker image inspect "$IMAGE" --format '{{.Os}}/{{.Architecture}}')" = linux/amd64
 test "$(docker image inspect "$IMAGE" --format '{{.Config.User}}')" = 10001:10001
 test "$(docker image inspect "$IMAGE" --format '{{json .Config.Cmd}}')" = '["serve"]'
+
+# Check actual image defaults (rather than the Dockerfile text) and an explicit compatibility override.
+docker run --rm --network none --entrypoint python "$IMAGE" -c 'import os; expected={"AMS_DIRECT_SCROLL":"true","AMS_FAST_COLOR":"true","AMS_FAST_READBACK":"true","AMS_ALT_SELECT":"true","AMS_ALT_HEX":"true","AMS_READBACK_SETTLE_SECONDS":"0.5","AMS_FAST_PROFILE":"true","AMS_DIRECT_HEX_ENTRY":"true","AMS_PROFILE_READY_POLL":"true","AMS_QUICK_TABS":"true"}; assert all(os.environ.get(k)==v for k,v in expected.items()), "Performance defaults mismatch"'
+docker run --rm --network none --entrypoint python -e AMS_DIRECT_HEX_ENTRY=false "$IMAGE" -c 'import os; assert os.environ["AMS_DIRECT_HEX_ENTRY"]=="false"'
 
 # Existing regression suite with the built runtime dependencies, no network.
 docker run --rm --network none --entrypoint python \
