@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.8 — container distribution and fast GUI defaults
+
+- Add tested Linux AMD64 image build, isolated regression/startup checks, OCI metadata, and versioned GHCR publishing. Preserve source installs and explicit command overrides.
+- Expose web port 8080, default to serve, and ensure a new data volume is writable by non-root UID/GID 10001.
+- Bake the maintainer-validated ten-setting fast GUI profile into the image, fresh config.example and staged Unraid template. Guarded direct HEX entry, Alt shortcuts, profile readiness polling and half-second readback retain existing verification and fail-closed behavior; explicit overrides restore compatibility. MQTT fast reads and verification remain opt-in.
+- Public candidate pulled and exercised on FrankenNAS, including catalog refresh, persisted snapshot, verified MQTT telemetry, automatic startup read and expected fast filament-change behavior. Native Unraid template installation, Community Apps review and wider compatibility testing remain outstanding.
+
 ## 0.1.7 — optional Unraid dependency follower management
 
 - Implement host-only Unraid User Scripts scheduler management for [#20](https://github.com/MrKayveman/ams-touch/issues/20): install/adopt, status, disable/enable, configurable minute interval and uninstall.
