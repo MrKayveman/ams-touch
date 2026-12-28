@@ -42,6 +42,22 @@ class Web(unittest.TestCase):
                 state=WebState(self.tmp.name,self.factory,telemetry=telemetry)
                 self.assertEqual(state.snapshot()['temperature_unit'],unit)
                 self.assertEqual(state.snapshot()['telemetry']['temperature_c'],27.6)
+    def test_unwritable_data_blocks_operations_before_gui(self):
+        with patch('ams_touch.web.data_problem',return_value='data_unwritable'):
+            state=WebState(self.tmp.name,self.factory)
+            self.assertIn('10001:10001',state.snapshot()['data_diagnostic'])
+            self.assertIsNone(state.begin_startup_read())
+            with self.assertRaisesRegex(ValueError,'Appdata is not writable'):
+                state.start({'action':'refresh','confirmed':True})
+            self.factory.assert_not_called()
+    def test_pelorus_diagnostic_not_generic_catalog_failure(self):
+        from ams_touch.diagnostics import SetupError
+        self.factory.side_effect=SetupError('pelorus_authentication')
+        self.state.start({'action':'refresh','confirmed':True})
+        result=self.wait()
+        self.assertEqual(result['job']['state'],'error')
+        self.assertIn('CONTAINER CUSTOM_USER',result['job']['message'])
+        self.assertNotIn('Catalog refresh failed',result['job']['message'])
     def test_reject_missing_confirm(self):
         with self.assertRaises(ValueError): self.state.start({'action':'read'})
         self.factory.assert_not_called()

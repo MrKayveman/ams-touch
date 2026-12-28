@@ -16,6 +16,8 @@ class AutoReadStartup(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.factory = Mock()
+        self.desktop={"windows":[{"mapped":True,"app_id":"BambuStudio","parent":None,"title":"Bambu Studio","id":1}],"outputs":[{}]}
+        self.factory.return_value.desktop.return_value=self.desktop
         self.telemetry = Telemetry(Config('192.168.1.20', 'TESTSERIAL01', 'secret'))
         self.telemetry.transition('listening')
         self.state = WebState(tmp.name, self.factory, telemetry=self.telemetry)
@@ -86,6 +88,23 @@ class AutoReadStartup(unittest.TestCase):
         self.assertEqual(self.wait()['job']['state'], 'done')
         self.assertNotIn('startup', self.state.snapshot()['job'])
 
+    def test_waits_for_studio_without_gui_actions(self):
+        from ams_touch.diagnostics import SetupError
+        self.idle()
+        self.factory.return_value.desktop.side_effect=[SetupError('pelorus_connection'), self.desktop]
+        self.state.wait_for_startup_read(timeout=2,interval=.01)
+        self.assertEqual(self.wait()['slots'],self.rows)
+        self.assertEqual(self.factory.return_value.desktop.call_count,2)
+        self.read_slot.assert_called()
+        self.assign_slot.assert_not_called()
+        self.scan.assert_not_called()
+    def test_studio_not_ready_never_starts_gui_read(self):
+        self.idle()
+        self.factory.return_value.desktop.return_value={'windows':[],'outputs':[]}
+        self.state.wait_for_startup_read(timeout=.04,interval=.005)
+        self.read_slot.assert_not_called()
+        self.preflight.assert_not_called()
+        self.assertIn('Bambu Studio desktop',self.state.snapshot()['job']['message'])
     def test_timeout_without_fresh_idle(self):
         self.state.job['startup']='waiting'
         self.state.wait_for_startup_read(timeout=.03, interval=.005)

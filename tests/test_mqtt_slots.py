@@ -35,6 +35,7 @@ class FastRead(unittest.TestCase):
         self.telemetry=Telemetry(Config('192.168.1.20','TESTSERIAL01','secret'),clock=lambda:self.clock)
         self.telemetry.transition('listening')
         self.factory=Mock()
+        (self.root/'data').mkdir()
         with patch.dict(os.environ,{'AMS_MQTT_PRESET_DIR':str(self.presets)}):
             self.state=WebState(self.root/'data',self.factory,telemetry=self.telemetry)
         brands={}

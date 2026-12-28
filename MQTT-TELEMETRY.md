@@ -1,4 +1,4 @@
-# Optional read-only AMS telemetry (v0.1.5)
+# Optional read-only AMS telemetry
 
 ## Why this exists
 
@@ -27,10 +27,15 @@ The optional component connects to one configured private IPv4 address on TCP
 8883 using MQTT 3.1.1 over TLS, a random client identifier, a fresh session,
 username `bblp`, and the printer's local access code. It subscribes at QoS 0
 to exactly `device/<printer-serial>/report`. It never subscribes to wildcard
-topics, issues a request, sends an MQTT application PUBLISH, requests a full
-status report, performs discovery, talks to a cloud MQTT endpoint, or uses
-MQTT to change any printer configuration or control a print. Normal MQTT
-connection, subscription, keepalive and disconnect protocol packets are sent.
+topics, performs discovery, talks to a cloud MQTT endpoint, or uses MQTT to
+change any printer configuration or control a print. When initial status
+requests are enabled and peer TLS verification is on, the sole application
+PUBLISH is one fixed, non-retained QoS 0 `pushing.pushall` status query to
+`device/<printer-serial>/request` after the first successful subscription.
+This asks for a full status report rather than changing printer state.
+There is no periodic polling, automatic retry of the request, or arbitrary
+MQTT command interface. Normal MQTT connection, subscription, keepalive and
+disconnect protocol packets are sent.
 
 Read-only is an **application behavior**, not a guarantee of access-code
 permissions: the printer may accept other requests from credentials that this
@@ -42,7 +47,7 @@ authorization settings. Do not disable protective firmware features to use it.
 
 The client runs in the existing WebUI process on a background network loop.
 It automatically reconnects with bounded backoff, re-subscribes on successful
-connection, and receives whatever reports the printer is already publishing.
+connection, and receives reports the printer publishes. An initial status request, if enabled, is attempted at most once per process; reconnects remain passive.
 It does not acquire the GUI operation lock. The authenticated API returns sanitized AMS readings and printer status/progress/slot indicators, never printer identifiers, credentials, filenames or raw messages. No readings, messages or credentials are stored
 by the telemetry module. No telemetry is shared with the Internet. The
 existing host-side container dependency and shutdown behavior are unchanged.
@@ -64,7 +69,8 @@ existing private `env.local` (never overwrite it with config.example).
 | AMS_MQTT_TLS_VERIFY | true | Validate peer certificates; false is an explicit insecure compatibility option. |
 | AMS_MQTT_CA_FILE | unset | Optional path inside the container to a trusted printer certificate/CA bundle. |
 | AMS_MQTT_TLS_CHECK_HOSTNAME | true | Verify IP identity by default. With certificate verification enabled, false requires a dedicated CA file. |
-| AMS_MQTT_TLS_LEGACY_CERT | false | Explicit exception to strict X.509 extension validation; requires verified TLS and a dedicated certificate file. |
+| AMS_MQTT_TLS_LEGACY_CERT | auto with verified dedicated CA file, otherwise false | Strict runtime TLS first. Auto permits the known missing-key-usage-extension exception only when the relaxed verified handshake presents the exact trusted individual leaf. False forces strict; true explicitly opts in to legacy compatibility with verified TLS and dedicated certificate file. |
+| AMS_MQTT_REQUEST_STATUS_ON_START | follows AMS_AUTO_READ_ON_START (default true) | With verified TLS, request one full status report after the first successful report subscription. Set false for strictly passive MQTT; explicit true enables the initial status query even when startup slot reading is disabled. Never sent if TLS verification is disabled. |
 | AMS_MQTT_STALE_SECONDS | 300 | Maximum age of an individual field in seconds, 30–3600. |
 | AMS_TEMPERATURE_UNIT | C | Display the AMS temperature in Celsius (C) or Fahrenheit (F), for all browsers using this container. The raw API temperature remains Celsius. |
 
@@ -112,6 +118,19 @@ in compose.yaml, and set AMS_MQTT_CA_FILE=/certs/printer-ca.pem. If that dedicat
 certificate does not match the IP address, AMS_MQTT_TLS_CHECK_HOSTNAME=false
 is an explicit exception; chain validation remains enabled, but names are no
 longer checked. Do not use a general-purpose CA bundle with that exception.
+
+#### Automated certificate setup on the Docker host
+
+The recommended first-time path for Unraid/Linux Docker is the host-side [prepare-mqtt-certificate.sh](scripts/prepare-mqtt-certificate.sh) helper. It requires Bash, Docker CLI, GNU timeout/coreutils, and OpenSSL 3.x on the host. Download the script, review it, and supply the trusted Bambu Studio container name, the printer's private IPv4 address and exact serial (from its own device settings), and the existing dedicated AMS-Touch appdata directory:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/MrKayveman/ams-touch/main/scripts/prepare-mqtt-certificate.sh -o /tmp/prepare-mqtt-certificate.sh
+bash /tmp/prepare-mqtt-certificate.sh bambustudio 192.168.1.100 YOURPRINTERSERIAL /mnt/user/appdata/ams-touch
+```
+
+A different installed CA path can be supplied as the optional fifth argument. The helper verifies the TLS handshake and independently validates the extracted leaf using only the installed Bambu Studio printer CA and the supplied serial. It detects if the verified leaf does not match the printer's IP or needs relaxed legacy X.509 extension checks, then prints the exact read-only mount and recommended environment variables. It refuses untrusted certificates, failed connections, public IPs, symlink destinations and silent certificate rotation. It does not require the MQTT access code, change printer settings, mount the Docker socket, change Docker configuration or restart a container. Keep verification enabled. If it fails, investigate the printer identity, network, installed CA or firmware rather than disabling verification. An existing different certificate must be reviewed and backed up before deliberately replacing it.
+
+Apply the reported read-only Path mapping (`printer-leaf.pem` on the host to `/certs/printer-ca.pem` inside the container) and matching MQTT TLS variables. The host OpenSSL strict result is informational only. Keep the helper’s legacy=auto recommendation; AMS-Touch tests strict TLS in its own Python/OpenSSL runtime and only accepts the known exception for the exact trusted leaf. Verify live MQTT after recreating AMS-Touch. The following manual steps remain available for troubleshooting.
 
 #### Tested secure setup using Bambu Studio's installed CA
 
@@ -161,14 +180,14 @@ a public issue or example.
        AMS_MQTT_TLS_CHECK_HOSTNAME=false
 
    This uses the specific verified leaf as trust anchor, not a broad CA bundle.
-   Python 3.13 supports partial-chain trust. If its strict X.509 checks reject
-   older certificate extensions (e.g. missing CA key usage), use the tested,
-   explicit compatibility setting only with the verified dedicated certificate:
+   Python 3.13 supports partial-chain trust. Automatic legacy compatibility tests strict TLS in the container itself. If strict X.509 checks reject
+   the known missing CA key usage extension, auto selects the compatibility
+   exception only with the verified dedicated certificate:
 
-       AMS_MQTT_TLS_LEGACY_CERT=true
+       AMS_MQTT_TLS_LEGACY_CERT=auto
 
-   This disables the strict extension-validation flag, **not** certificate
-   validation or TLS encryption. It is never automatically enabled. A changed
+   Auto only disables the strict extension-validation flag after the known missing-extension error and an exact verified leaf match, **not** certificate
+   validation or TLS encryption. Explicit true is also available for a separately validated certificate; false forces strict mode. A changed
    or renewed printer certificate must be verified again and replaced
    intentionally; do not download a replacement blindly. Recreate the service.
 
@@ -312,8 +331,7 @@ The permanent idle checkbox is removed. Users initiate operations except for the
 blocks any operation. Automatic admission requires verified TLS, fresh IDLE,
 FINISH or FAILED, fresh print stage 1 and AMS status 0; FINISH/FAILED also
 require fresh tray_now=255. Missing, stale, disconnected, unsupported or
-unverified-TLS data require explicit on-demand manual verification. In v0.1.5, assignment Review uses a single Confirm & apply button when idle is verified; a distinct Confirm idle & apply button provides explicit manual verification when evidence becomes unavailable. No separate assignment checkbox is required. The sidebar shows the last valid gcode state and receipt time after it expires; it is explicitly stale, clears on reconnect, and does not change operation admission. No MQTT request is published to refresh it. The user must still match the physical filament and reserve Studio. No
-automatic MQTT requests, catalog refreshes, or slot writes.
+unverified-TLS data require explicit on-demand manual verification. In v0.1.5, assignment Review uses a single Confirm & apply button when idle is verified; a distinct Confirm idle & apply button provides explicit manual verification when evidence becomes unavailable. No separate assignment checkbox is required. The sidebar shows the last valid gcode state and receipt time after it expires; it is explicitly stale, clears on reconnect, and does not change operation admission. No periodic MQTT request is published to refresh it. The single optional initial status query is not evidence of idle on its own. The user must still match the physical filament and reserve Studio. No automatic catalog refreshes or slot writes are triggered by MQTT.
 Server checks again after obtaining the GUI lock and preflight, during
 read/scan stages and before the single assignment commit; failed automatic
 verification never silently downgrades to manual. A positive busy GUI
@@ -327,8 +345,13 @@ unsubmitted material dialog without confirming, then read AMS again.
 `AMS_AUTO_READ_ON_START=false` disables it. The feature performs a single
 read-only GUI synchronization per AMS-Touch process start. It requires a
 valid saved catalog, verified TLS MQTT and fresh idle/quiescent evidence
-using the rules above. It waits for up to ten minutes without publishing
-anything to the printer or polling MQTT actively. A manual operation
+using the rules above, plus a read-only Pelorus desktop readiness check. It waits for up to ten minutes. With verified TLS
+and the initial status request enabled, the client asks for one full status
+snapshot after successful subscription; P1-series delta-only reports may
+otherwise omit unchanged idle fields for a long time. It then waits for
+the normal fresh, non-retained report evidence, with no repeated queries.
+Set `AMS_MQTT_REQUEST_STATUS_ON_START=false` to remain strictly passive.
+A manual operation
 supersedes the waiting task. If no valid report arrives, MQTT is disabled,
 the GUI vetoes the operation or a read fails, manually retry when safe.
 The feature does not scan the catalog, submit settings, or run periodic
@@ -357,7 +380,7 @@ There is no extra waiting for MQTT: an absent, incomplete, ambiguous, expired,
 different or unverifiable report immediately falls back to the established GUI
 readback. Success is labeled "Verified Slot N via MQTT." This is configuration
 readback, not confirmation of the physical spool or a printer-side transaction ID.
-No requests, writes or refresh commands are published to MQTT; saved snapshots
+No MQTT requests are sent by assignment or verification; saved snapshots
 are cleared after the operation too. Default false; recreate after changing.
 
 
@@ -372,7 +395,7 @@ but only the requested tray needs to resolve to an exact catalog profile and
 actual RGBA. Unrelated unresolved preset IDs no longer prevent a successful
 verification of the changed slot. Full Read AMS still resolves all four.
 Reports with any invalid or incomplete tray records are still rejected; no
-delta merging, stale reuse, retries of writes, or MQTT publish.
+delta merging, stale reuse, retries of writes, or MQTT publishing by readback.
 
 
 ### Optional system presets and late readback

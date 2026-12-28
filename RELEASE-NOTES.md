@@ -1,19 +1,18 @@
-# AMS-Touch v0.1.8 — container distribution and fast GUI profile
-
-This release makes AMS-Touch easier to install on the validated x86-64 Unraid/Linux Docker stack, while retaining the existing Bambu Studio/Pelorus prerequisites and source-based workflow. The project remains a community preview for one P1S with one original four-slot AMS, not a standalone slicer or native Windows automation tool.
+# AMS-Touch v0.2.0 — easier setup and reliable startup
 
 ## What's new
 
-- Prebuilt public GitHub Container Registry image: `ghcr.io/mrkayveman/ams-touch:0.1.8`; `latest` advances only after the current stable release's checks pass. The package is [here](https://github.com/MrKayveman/ams-touch/pkgs/container/ams-touch).
-- The maintainer's tested fast GUI profile is the default in the Docker image, fresh configuration and staged Unraid template: direct guarded HEX entry, Alt+N/Alt+S shortcuts, quick tabs and native scrolling, exact profile readiness polling and 0.5-second verified-readback settling. Explicit environment overrides still work. No exact pending/readback verification, idle admission, single-commit or GUI lock checks are removed.
-- Container launches the WebUI by default, exposes port 8080, uses non-root UID/GID 10001 and persistent `/data`. No Docker socket or elevated capabilities required. Optional MQTT telemetry/verification and the host-side follower retain their existing opt-in configurations.
-- GitHub Actions builds and tests Linux AMD64 images before publishing. Images include OCI source/version/revision metadata and license/third-party attribution.
-- Staged Unraid Community Applications template and icon, including advanced performance options. **Not yet listed in Community Applications**; native template validation and submission remain outstanding.
+- One-shot, read-only MQTT status snapshot at startup, with the same verified idle, GUI exclusion, exact pending settings and readback safeguards. No MQTT printer-control or filament-setting commands.
+- Verified printer-certificate preparation helper and automatic legacy certificate compatibility for the known missing-extension case, checked using the actual container TLS runtime and exact trusted leaf.
+- Specific WebUI and log diagnostics for missing certificate mounts, unreadable secret files, write failures, Pelorus connection/TLS/authentication and MQTT setup errors.
+- Simpler Unraid template with a dedicated optional certificate host-file mapping, gated automatic startup read enabled by default, and tested performance switches built into the image rather than exposed in the editor.
+- A read-only Bambu Studio desktop readiness check before startup reads. Normal native Unraid boot uses independent Auto Start toggles and does not require a separate host follower script.
+- Startup waiting screen automatically returns to the dashboard after a prolonged wait; background startup read is not canceled.
 
-## Installation and migration
+## Installation and compatibility
 
-See [PACKAGING.md](PACKAGING.md) for the versioned container install, exact performance defaults, Unraid candidate test and compatibility overrides. [DEPLOYMENT.md](DEPLOYMENT.md) covers backups, source upgrades and rollback. Keep the existing instance stopped while testing the new one; reserve Bambu Studio and operate only while idle. MQTT requires the existing certificate-trust configuration; no new outbound reporting or analytics.
+Read [Unraid setup](UNRAID-SETUP.md) and [MQTT telemetry](MQTT-TELEMETRY.md). The image remains Linux AMD64, non-root UID/GID 10001, for an original four-slot AMS and P1S using LinuxServer Bambu Studio with Pelorus. Native Windows Bambu Studio is unsupported. Reserve the Studio GUI whenever automatic reading could run; set AMS_AUTO_READ_ON_START=false otherwise. Keep MQTT TLS verified; Pelorus HTTPS trust is separate.
 
-## Validation and limitations
+Existing template installations retain saved environment values and mappings. Refresh the template or adjust them manually for the simplified defaults, and back up appdata before updating. No automatic permission changes are made, and the certificate helper never overwrites a different existing certificate.
 
-The registry candidate was pulled and tested on FrankenNAS on December 28, 2026: authenticated WebUI, non-root writable appdata, catalog refresh, persistence on restart, live humidity and temperature with verified MQTT, and automatic idle-gated read on startup. Applying the fast profile restored the expected quick filament-change behavior on the maintainer's original AMS/P1S. The final 0.1.8 image undergoes the automated release checks again; native Community Apps installation and broader printer/desktop validation remain pending. Disable individual optimizations if GUI incompatibilities occur; never blindly retry an uncertain assignment.
+Community Applications submission remains pending; the pre-release candidate requires full CI and live fresh-install/restart/assignment validation before stable publishing.

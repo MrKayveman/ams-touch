@@ -1,4 +1,5 @@
 """Conservative GUI checks; never treat desktop readiness as printer-idle telemetry."""
+from .diagnostics import SetupError
 import time
 from .vision import detect, walk, AMSViewportError
 from .navigation import locate_device_tab
@@ -160,7 +161,7 @@ def preflight(client,before_recovery=None):
 def verify_device(client,main_id):
     try:
         detection=detect(client); _,wid,slots=detection
-    except AMSViewportError: raise
+    except (AMSViewportError, SetupError): raise
     except Exception as exc: raise GUIBlocked('Device tab or AMS not ready') from exc
     if wid!=main_id or any(slots.get(s,{}).get('similarity',0)<.90 for s in ('A1','A2','A3','A4')):
         raise GUIBlocked('Device tab or AMS not ready')

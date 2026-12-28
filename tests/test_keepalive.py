@@ -1,6 +1,7 @@
 import unittest
 from unittest.mock import Mock, patch
 from ams_touch.pelorus import Pelorus
+from ams_touch.diagnostics import SetupError
 from ams_touch.assign import click
 
 @patch.dict('os.environ', {'PELORUS_URL':'https://example.test:3001/api/pelorus','PELORUS_USERNAME':'test','PELORUS_PASSWORD':'example','PELORUS_TLS_VERIFY':'false','AMS_KEEPALIVE':'true'})
@@ -24,13 +25,18 @@ class Keepalive(unittest.TestCase):
     def test_no_replay_after_ambiguous_post(self,factory):
         c=factory.return_value; c.getresponse.side_effect=ConnectionResetError('lost response')
         p=Pelorus()
-        with self.assertRaises(ConnectionResetError): p.tool('click',at=[1,2])
+        with self.assertRaises(SetupError) as failure: p.tool('click',at=[1,2])
+        self.assertEqual(failure.exception.code,'pelorus_connection')
+        self.assertNotIn('lost response',str(failure.exception))
         c.request.assert_called_once(); c.close.assert_called_once(); self.assertIsNone(p.connection)
     @patch('ams_touch.pelorus.http.client.HTTPSConnection')
     def test_non_success(self,factory):
         factory.return_value.getresponse.return_value=self.response(status=302)
-        with self.assertRaisesRegex(RuntimeError,'HTTP status 302'): Pelorus().desktop()
+        p=Pelorus()
+        with self.assertRaises(SetupError) as failure: p.desktop()
+        self.assertEqual(failure.exception.code,'pelorus_connection')
         factory.return_value.request.assert_called_once()
+        factory.return_value.close.assert_called_once(); self.assertIsNone(p.connection)
     @patch.dict('os.environ', {'AMS_KEEPALIVE':'false'})
     @patch('ams_touch.pelorus.Pelorus._one_shot_api',return_value={'windows':[]})
     def test_compatibility_mode(self,api):

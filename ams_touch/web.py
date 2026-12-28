@@ -11,7 +11,8 @@ from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from .pelorus import Pelorus
-from .gui import preflight, GUIBlocked
+from .diagnostics import MESSAGES, SetupError, data_problem
+from .gui import preflight, GUIBlocked, layout
 from .vision import AMSViewportError
 from .slots import read_slot, slot_label
 from .assign import assign_slot, UnverifiedWrite, PendingSettingsError
@@ -65,6 +66,15 @@ class WebState:
         self.token=secrets.token_urlsafe(32)
         self.startup_cancel=threading.Event()
         self.startup_started=False
+        self.data_error=None; self.last_data_probe=0
+        self.check_data()
+    def check_data(self):
+        previous=self.data_error
+        self.data_error=data_problem(self.data)
+        self.last_data_probe=time.monotonic()
+        if self.data_error and self.data_error!=previous:
+            print('AMS-Touch storage: '+MESSAGES[self.data_error],flush=True)
+        return self.data_error
     def profiles(self):
         if not status(self.catalog)['last_sync']: return []
         try: data=json.loads(self.catalog.read_text())['manufacturers']
@@ -77,10 +87,12 @@ class WebState:
     def reset_usage(self):
         with self.guard:
             if self.job['state']=='running': raise OperationBusy('An operation is already running')
+            if self.check_data(): raise SetupError(self.data_error)
             with operation_lock(self.data): usage.reset(self.usage_file)
     def snapshot(self):
         with self.guard:
-            return {'slots':list(self.slots),'cached_slots':self.cached if not self.slots else None,'job':dict(self.job),'catalog':status(self.catalog),'csrf':self.token,'telemetry':self.telemetry.snapshot(),'temperature_unit':self.temperature_unit,'printer':self.telemetry.printer_snapshot()}
+            if self.data_error and time.monotonic()-self.last_data_probe>=15: self.check_data()
+            return {'data_diagnostic':MESSAGES.get(self.data_error),'slots':list(self.slots),'cached_slots':self.cached if not self.slots else None,'job':dict(self.job),'catalog':status(self.catalog),'csrf':self.token,'telemetry':self.telemetry.snapshot(),'temperature_unit':self.temperature_unit,'printer':self.telemetry.printer_snapshot()}
     def require_available(self, data):
         mode=data.get('idle_mode','manual')
         if mode not in ('manual','auto'):
@@ -100,6 +112,10 @@ class WebState:
         with self.guard:
             if self.startup_started or self.startup_cancel.is_set(): return None
             self.startup_started=True
+            if self.check_data():
+                self.job['message']=MESSAGES[self.data_error]
+                print('Startup AMS read: skipped; appdata unavailable.',flush=True)
+                return None
             if not status(self.catalog)['last_sync']:
                 print('Startup AMS read: skipped; initial catalog setup required.',flush=True)
                 return None
@@ -112,23 +128,48 @@ class WebState:
             worker.start()
             return worker
 
+    def startup_studio_ready(self):
+        """Read-only desktop readiness probe; never navigate or click while waiting."""
+        client=self.factory()
+        try:
+            layout(client.desktop())
+        finally:
+            client.close()
+
     def wait_for_startup_read(self, timeout=STARTUP_READ_TIMEOUT, interval=2):
         deadline=time.monotonic()+timeout
+        wait_message='Waiting for a current report confirming the printer and AMS are idle.'
         while not self.startup_cancel.is_set() and time.monotonic()<deadline:
             try:
+                self.require_available({'idle_mode':'auto'})
+                # Unraid containers have independent boot toggles. Wait for the
+                # upstream GUI to exist, without doing any GUI recovery or operation.
+                # A fully resolved MQTT read does not depend on the Studio GUI.
+                if self.fast_read({'idle_mode':'auto'}) is None:
+                    self.startup_studio_ready()
+                if time.monotonic()>=deadline or self.startup_cancel.is_set(): break
                 self.start({'action':'read','confirmed':True,'idle_mode':'auto'},startup=True)
                 print('Startup AMS read: started using verified idle evidence.',flush=True)
                 return
             except PrinterUnavailable:
-                pass # Wait for fresh, verified idle reports.
+                wait_message='Waiting for a current report confirming the printer and AMS are idle.'
+            except SetupError as exc:
+                wait_message=MESSAGES[exc.code]
+                if exc.code not in ('pelorus_connection','pelorus_response'):
+                    break # Configuration/authentication failures need operator action.
+            except (GUIBlocked, OSError, KeyError, TypeError):
+                wait_message='Waiting for Bambu Studio desktop to become ready. Check its container if this persists.'
             except (OperationBusy,ValueError):
                 break
+            with self.guard:
+                if self.job['state']=='idle' and not self.startup_cancel.is_set():
+                    self.job['message']=wait_message
             self.startup_cancel.wait(max(0,min(interval,deadline-time.monotonic())))
         with self.guard:
             if not self.startup_cancel.is_set() and self.job['state']=='idle':
                 self.job.pop('startup',None)
-                self.job['message']='Startup AMS read skipped: idle not verified in time. Tap Read AMS when idle.'
-                print('Startup AMS read: skipped; idle not verified or catalog unavailable.',flush=True)
+                self.job['message']='Startup AMS read skipped: '+wait_message+' Tap Read AMS when idle and Studio is ready.'
+                print('Startup AMS read: skipped; '+wait_message,flush=True)
             self.startup_cancel.set()
 
     def start(self, data, *, startup=False):
@@ -139,6 +180,7 @@ class WebState:
             if startup and (self.startup_cancel.is_set() or self.job['state']!='idle'):
                 raise OperationBusy('Startup read superseded by another operation')
             if self.job['state']=='running': raise OperationBusy('A WebUI operation is already running')
+            if self.check_data(): raise SetupError(self.data_error)
             if action!='refresh' and not status(self.catalog)['last_sync']:
                 raise ValueError('Initial catalog refresh required. Refresh catalog first.')
             self.require_available(data)
@@ -322,6 +364,17 @@ class WebState:
             with self.guard:
                 if new_slots is not None: self.slots=new_slots
                 self.job={'state':'done','message':message,'action':action}
+        except SetupError as exc:
+            message=MESSAGES[exc.code]+' Read AMS again before editing; do not resend an uncertain assignment.'
+            print('AMS-Touch setup: '+MESSAGES[exc.code],flush=True)
+            with self.guard: self.job={'state':'error','message':message,'action':action}; self.slots=[]
+        except OSError as exc:
+            import errno
+            with self.guard:
+                problem=self.check_data() or ('data_storage' if exc.errno in (errno.EACCES,errno.EPERM,errno.ENOSPC,errno.EROFS,errno.EDQUOT) else None)
+                message=MESSAGES[problem] if problem else 'Operation failed. Check Bambu Studio and appdata before retrying.'
+                print('AMS-Touch operation: '+message,flush=True)
+                self.job={'state':'error','message':message+' Read AMS again before editing; do not resend an uncertain assignment.','action':action}; self.slots=[]
         except PrinterUnavailable as exc:
             with self.guard: self.job={'state':'error','message':str(exc)+' Read AMS again before editing.','action':action}; self.slots=[]
         except OperationBusy:
