@@ -55,7 +55,7 @@ docker run --rm --network none --entrypoint python \
   -v "$PWD/tests:/app/tests:ro" -v "$PWD/scripts:/app/scripts:ro" \
   "$IMAGE" -m unittest discover -s tests -p 'test_*.py'
 
-for test in test_search test_mode test_navigation test_idle_confirm test_telemetry_ui test_slot_notice; do
+for test in test_search test_mode test_navigation test_idle_confirm test_telemetry_ui test_slot_notice test_settings_ui; do
   node "tests/$test.js"
 done
 

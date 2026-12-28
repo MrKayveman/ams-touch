@@ -1,7 +1,47 @@
 'use strict';
 const el=id=>document.getElementById(id);
-let csrf='', initial=null, busy=false;
+let csrf='', initial=null, busy=false, saved=false,reloadFrom='';
 const status=message=>{el('settingsStatus').textContent=message;};
+function showLoading(title,message){
+ el('settingsHeader').hidden=true;el('settingsMain').hidden=true;
+ el('loadingTitle').textContent=title;el('loadingMessage').textContent=message;
+ el('loadingSpinner').hidden=false;el('loadingRetry').hidden=true;el('loadingLinks').hidden=true;
+ el('loadingScreen').hidden=false;el('loadingTitle').focus();
+}
+function showFormError(message){
+ el('loadingScreen').hidden=true;el('settingsHeader').hidden=false;el('settingsMain').hidden=false;
+ status(message);el('settingsStatus').focus();
+}
+function showReloadProblem(message,canRetry){
+ el('loadingTitle').textContent='Connection interrupted';
+ el('loadingMessage').textContent=message;
+ el('loadingSpinner').hidden=true;el('loadingRetry').hidden=!canRetry;el('loadingLinks').hidden=false;
+ (canRetry?el('loadingRetry'):el('loadingTitle')).focus();
+}
+const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+async function checkReload(){
+ // A save updates the old settings object before the server actually restarts.
+ // Wait for a different instance's CSRF token, not just a successful HTTP GET.
+ const controller=typeof AbortController==='function'?new AbortController():null;
+ let timer;
+ try{
+   const state=await Promise.race([
+     fetch('/api/state',{cache:'no-store',...(controller?{signal:controller.signal}:{})}).then(r=>r.ok?r.json():null),
+     new Promise(resolve=>{timer=setTimeout(()=>{if(controller)controller.abort();resolve(null);},3000);})
+   ]);
+   return !!(state&&typeof state.csrf==='string'&&state.csrf&&state.csrf!==reloadFrom&&state.settings_required===false);
+ }catch(e){return false;}
+ finally{clearTimeout(timer);}
+}
+async function waitForReload(){
+ showLoading('Settings saved','Reconnecting to AMS-Touch. The dashboard will open automatically.');
+ const deadline=Date.now()+30000;
+ while(Date.now()<deadline){
+   if(await checkReload()){window.location.replace('/');return;}
+   await delay(1000);
+ }
+ showReloadProblem('Settings were saved, but AMS-Touch has not finished reconnecting. Retry the connection or open the dashboard. Do not submit the settings again.',true);
+}
 function sync(){
   el('mqttFields').hidden=!el('mqttEnabled').checked;
   el('autoRead').disabled=!el('mqttEnabled').checked;
@@ -39,18 +79,31 @@ async function init(){
 el('mqttEnabled').addEventListener('change',sync);
 for(const id of ['printerHost','printerSerial','studioContainer','hostAppdata'])el(id).addEventListener('input',()=>{if(id==='printerHost'||id==='printerSerial')el('verifiedLeaf').checked=false;sync();});
 el('checkCertificate').addEventListener('click',async()=>{try{const s=await getSettings();showCert(s);csrf=s.csrf;}catch(e){status('Unable to check the certificate file.');}});
+el('loadingRetry').addEventListener('click',async()=>{
+ if(busy||!saved)return;
+ busy=true;
+ try{await waitForReload();}finally{busy=false;}
+});
 el('settingsForm').addEventListener('submit',async e=>{
- e.preventDefault();if(busy||!initial)return;
+ e.preventDefault();if(busy||saved||!initial||!el('loadingScreen').hidden)return;
  const payload={studio_url:el('studioUrl').value,studio_user:el('studioUser').value,studio_password:el('studioPassword').value,studio_verify:el('studioVerify').checked,temperature_unit:el('temperatureUnit').value,auto_read:el('autoRead').checked,mqtt_enabled:el('mqttEnabled').checked,printer_host:el('printerHost').value,printer_serial:el('printerSerial').value,printer_code:el('printerCode').value,verified_leaf:el('verifiedLeaf').checked};
- busy=true;el('saveSettings').disabled=true;status(payload.mqtt_enabled?'Verifying Studio and the printer certificate, then saving settings…':'Verifying Studio and saving settings…');
+ busy=true;reloadFrom=csrf;el('saveSettings').disabled=true;showLoading('Applying settings…',payload.mqtt_enabled?'Verifying Studio and the printer certificate, then saving settings…':'Verifying Studio and saving settings…');
  try{
-   const response=await fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json','X-AMS-CSRF':csrf},body:JSON.stringify(payload)});
+   const response=await fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json','X-AMS-CSRF':reloadFrom},body:JSON.stringify(payload)});
    const result=await response.json();
-   if(!response.ok||!result.saved){status(result.error||'Unable to save settings.');return;}
+   if(!response.ok||!result.saved){
+     if(response.status>=400&&response.status<500){
+       showFormError(result.error||'Unable to save settings.');return;
+     }
+     throw Error('Save outcome unknown');
+   }
+   saved=true;
    el('studioPassword').value='';el('printerCode').value='';
-   status('Settings saved. AMS-Touch is reloading its connection. Return to the dashboard shortly.');
-   el('settingsForm').hidden=true;
- }catch(e){status('Connection interrupted. Do not submit again blindly; reload settings or return to the dashboard to check whether the save completed.');}
- finally{busy=false;el('saveSettings').disabled=false;}
+   await waitForReload();
+ }catch(e){
+   // A lost POST response might follow a completed save. Never replay it.
+   showReloadProblem(saved?'Settings were saved. Retry the connection or open the dashboard.':'Unable to confirm the save. Reload settings or open the dashboard to check whether it completed. Do not submit again blindly.',saved);
+ }
+ finally{busy=false;el('saveSettings').disabled=saved||!el('loadingScreen').hidden;}
 });
 init();

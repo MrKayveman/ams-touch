@@ -1,11 +1,14 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>AMS-Touch Settings</title><link rel="stylesheet" href="/app.css"><link rel="stylesheet" href="/settings.css"></head>
 <body class="settingsPage">
-<header><div class="identity"><div class="brand">AMS<span>·</span>TOUCH</div><div class="subtitle">P1S / AMS</div></div><a class="settingsLink" href="/">Dashboard</a></header>
-<main class="settingsMain">
+<section id="loadingScreen" aria-labelledby="loadingTitle" hidden>
+<div class="loadingCard"><div class="brand">AMS<span>·</span>TOUCH</div><span id="loadingSpinner" class="loadingSpinner" aria-hidden="true"></span><h2 id="loadingTitle" tabindex="-1">Applying settings…</h2><p id="loadingMessage" role="status" aria-live="polite"></p><button id="loadingRetry" type="button" class="secondary" hidden>Retry connection</button><div id="loadingLinks" hidden><a class="settingsLink" href="/">Dashboard</a> · <a class="settingsLink" href="/settings">Reload settings</a></div></div>
+</section>
+<header id="settingsHeader"><div class="identity"><div class="brand">AMS<span>·</span>TOUCH</div><div class="subtitle">P1S / AMS</div></div><a class="settingsLink" href="/">Dashboard</a></header>
+<main id="settingsMain" class="settingsMain">
 <h1>Set up AMS-Touch</h1>
 <p>Connect to the Bambu Studio container first. Printer telemetry is optional.</p>
-<p id="settingsStatus" class="setupDiagnostic" role="status" aria-live="polite">Loading settings…</p>
+<p id="settingsStatus" class="setupDiagnostic" role="status" aria-live="polite" tabindex="-1">Loading settings…</p>
 <form id="settingsForm" hidden>
 <section class="settingsCard"><h2>Bambu Studio connection</h2>
 <p>Keep the separate LinuxServer Bambu Studio container running with Pelorus enabled, the Bambu Network plug-in installed, and your printer connected. Use its browser-based desktop credentials, <strong>not your Bambu Lab account.</strong></p>
