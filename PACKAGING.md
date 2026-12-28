@@ -121,6 +121,14 @@ Use a trusted CA read-only mount if required (see step 4 below); the optional ho
    needed. Re-enable the verified original installation and any existing host
    follower. Never share the same data directory between active instances.
 
+## Enable MQTT and automatic startup reads in Unraid
+
+Initial native-template installation intentionally leaves **Optional MQTT telemetry** and **Automatic startup read** disabled. The first catalog refresh and Read AMS are supervised manual operations. Restoring a saved snapshot on restart does not by itself verify the current physical AMS or unlock editing.
+
+After first setup, open **Docker → AMS-Touch → Edit → Show more settings**. Enable optional MQTT telemetry, then enter the printer's own private IPv4 address, exact serial and local LAN access code (or private read-only access-code file). These are separate from the Bambu Studio container WebUI credentials and Bambu Lab cloud login. Leave printer MQTT TLS verification enabled. For a verified dedicated printer certificate, add a read-only Path mapping from the host certificate to `/certs/printer-ca.pem` and set **MQTT printer trusted certificate** to that container path. Keep IP identity checks enabled and legacy certificate compatibility disabled unless the specific verified certificate requires the documented exception. See [MQTT-TELEMETRY.md](MQTT-TELEMETRY.md) for certificate acquisition, trust checks, compatibility options and secret handling. Never share serials, access codes or raw Unraid Apply output.
+
+After Apply, wait for a fresh verified idle report. With an existing valid catalog and Bambu Studio reserved, set **Automatic startup read** to true and Apply again. On subsequent container starts, AMS-Touch waits for verified idle evidence (up to ten minutes) before its one-time read-only slot refresh. If MQTT is missing, stale, unverified or the printer is active, the saved snapshot remains unverified until a successful authorized read. This is distinct from the optional MQTT fast-read and assignment-verification modes, which remain opt-in and may require read-only preset mounts.
+
 ## Troubleshooting: catalog refresh fails on fresh Unraid installation
 
 If the WebUI starts but shows **Catalog refresh failed. Check Bambu Studio Device tab, close unexpected dialogs and retry.** even with the printer and AMS visible, check the Pelorus TLS configuration. LinuxServer's Bambu Studio container uses a self-signed HTTPS certificate by default, while the Unraid template enables TLS verification. Without a trusted certificate and matching hostname, the application may fail before any GUI interaction occurs. Accepting the browser's self-signed certificate warning does not establish trust inside AMS-Touch.
@@ -162,5 +170,4 @@ The template intentionally does not install/manage the optional host-side live
 follower or access Docker from inside AMS-Touch. If a user wants the existing
 opt-in host manager, retain the source Compose deployment and follow
 [FOLLOWER.md](FOLLOWER.md). Do not run the follower alongside a CA-managed
-duplicate. Optional MQTT parameters and read-only preset mounts can be added
-manually using the README and MQTT-TELEMETRY.md.
+duplicate. Core MQTT parameters are provided under the template's advanced settings. Optional fast-read/assignment-verification parameters and read-only preset mounts can be added manually using the README and MQTT-TELEMETRY.md.
