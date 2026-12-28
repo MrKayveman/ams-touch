@@ -37,7 +37,7 @@ class NamedColor(unittest.TestCase):
         with self.assertRaises(SettingsUnreadable): parse_settings(duplicate)
         with self.assertRaises(SettingsUnreadable): color_icon(duplicate)
 
-    @patch.dict('os.environ',{'AMS_FAST_COLOR':'true','AMS_ALT_HEX':'true','AMS_ALT_SELECT':'true'})
+    @patch.dict('os.environ',{'AMS_FAST_COLOR':'true','AMS_ALT_HEX':'true','AMS_ALT_SELECT':'true','AMS_DIRECT_HEX_ENTRY':'false'})
     @patch('ams_touch.assign.require_focus')
     @patch('ams_touch.assign.wait_dialog',side_effect=[7,3])
     @patch('ams_touch.assign.hex_shortcut',return_value='12345')
