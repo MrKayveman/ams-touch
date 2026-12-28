@@ -45,6 +45,18 @@ AMS-Touch does not redistribute the Bambu Studio binary.
 
 The experimental activity detector also uses the normalized geometry and colors of the upstream Pause, Stop and Resume print control SVGs from the same version.
 
+
+### Public printer trust anchors
+
+`ams_touch/certificates/bambu-printer-ca.pem` is the unmodified public `resources/cert/printer.cer` CA bundle from Bambu Studio's AGPL-3.0 repository, pinned to commit `9d78c04efd9d0bb9354c1b7ee547a291c5d9f50e`. It contains public CA certificates, no private keys or user printer certificates. It is used solely for local printer TLS enrollment.
+
+- Source: https://github.com/bambulab/BambuStudio/blob/9d78c04efd9d0bb9354c1b7ee547a291c5d9f50e/resources/cert/printer.cer
+- License: https://github.com/bambulab/BambuStudio/blob/9d78c04efd9d0bb9354c1b7ee547a291c5d9f50e/LICENSE
+- Git blob: `6d8dbcb39bdc068c9adac668193fba6a6b85b1d5`
+- SHA-256: `36f2bcee347ec7adce719b5fd350099591a4d3d0ec4e039c7019890d78e152a0`
+
+The bundle is verified in the application and CI; updates require a reviewed upstream revision and new pinned digest. No network download or system CA installation occurs at runtime.
+
 ## Runtime Dependencies
 
 - Eclipse Paho MQTT Python (2.1.0; EPL-2.0 / EDL-1.0): https://github.com/eclipse-paho/paho.mqtt.python
@@ -68,3 +80,4 @@ binaries.
 AMS-Touch is an independent community project and is not
 affiliated with, endorsed by, or sponsored by Bambu Lab
 or any of the upstream projects.
+

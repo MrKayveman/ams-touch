@@ -42,7 +42,7 @@ el('checkCertificate').addEventListener('click',async()=>{try{const s=await getS
 el('settingsForm').addEventListener('submit',async e=>{
  e.preventDefault();if(busy||!initial)return;
  const payload={studio_url:el('studioUrl').value,studio_user:el('studioUser').value,studio_password:el('studioPassword').value,studio_verify:el('studioVerify').checked,temperature_unit:el('temperatureUnit').value,auto_read:el('autoRead').checked,mqtt_enabled:el('mqttEnabled').checked,printer_host:el('printerHost').value,printer_serial:el('printerSerial').value,printer_code:el('printerCode').value,verified_leaf:el('verifiedLeaf').checked};
- busy=true;el('saveSettings').disabled=true;status('Saving settings…');
+ busy=true;el('saveSettings').disabled=true;status(payload.mqtt_enabled?'Verifying Studio and the printer certificate, then saving settings…':'Verifying Studio and saving settings…');
  try{
    const response=await fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json','X-AMS-CSRF':csrf},body:JSON.stringify(payload)});
    const result=await response.json();

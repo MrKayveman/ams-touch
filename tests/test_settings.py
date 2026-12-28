@@ -67,6 +67,24 @@ class WebSettings(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'Re-enter'):
             self.store.save(dict(FORM,studio_url='https://another:3001/api/pelorus',studio_password=''))
         self.assertEqual(self.store.effective()['PELORUS_URL'],FORM['studio_url'])
+    def test_automatic_enrollment_without_host_helper(self):
+        pin=self.data/'mqtt-printer-verified.pem'
+        pin.write_text('test pin')
+        with patch('ams_touch.settings.enroll_printer',return_value=str(pin)) as enroll:
+            with patch.object(self.store,'verify_leaf') as verify:
+                self.store.save(dict(FORM,**{**MQTT,'verified_leaf':False}))
+        enroll.assert_called_once_with(MQTT['printer_host'],MQTT['printer_serial'],self.data)
+        cfg=verify.call_args.args[0]
+        self.assertTrue(cfg.verify)
+        self.assertEqual(cfg.legacy_cert,'auto')
+        self.assertEqual(cfg.ca_file,str(pin))
+        self.assertEqual(self.store.effective()['AMS_MQTT_CA_FILE'],str(pin))
+        self.assertNotIn(MQTT['printer_code'],json.dumps(self.store.public()))
+    def test_automatic_enrollment_failure_does_not_save_credentials(self):
+        with patch('ams_touch.settings.enroll_printer',side_effect=ValueError('not trusted')):
+            with self.assertRaises(ValueError):
+                self.store.save(dict(FORM,**{**MQTT,'verified_leaf':False}))
+        self.assertFalse(self.store.path.exists())
     def test_failed_leaf_never_saves(self):
         self.store.leaf.write_text('wrong leaf')
         with patch.object(self.store,'verify_leaf',side_effect=ValueError('verify failed')):
@@ -77,8 +95,9 @@ class WebSettings(unittest.TestCase):
         with patch.object(self.store,'verify_leaf'):
             self.store.save(dict(FORM,**MQTT))
         old=self.store.catalog_suffix()
-        with self.assertRaises(ValueError):
-            self.store.save(dict(FORM,**{**MQTT,'printer_host':'192.168.1.88','verified_leaf':False}))
+        with patch('ams_touch.settings.enroll_printer',side_effect=ValueError('certificate not trusted')):
+            with self.assertRaises(ValueError):
+                self.store.save(dict(FORM,**{**MQTT,'printer_host':'192.168.1.88','verified_leaf':False}))
         self.assertEqual(self.store.catalog_suffix(),old)
         with patch.object(self.store,'verify_leaf'):
             self.store.save(dict(FORM,**{**MQTT,'printer_host':'192.168.1.88'}))

@@ -25,15 +25,15 @@
 <label for="printerHost">Printer IP address</label><input id="printerHost" placeholder="192.168.1.100" maxlength="64" autocomplete="off"><small>On the P1 series printer, open Settings → WLAN and find its IP address. This is the printer's address, not your NAS.</small>
 <label for="printerSerial">Printer serial number</label><input id="printerSerial" maxlength="40" autocomplete="off"><small>On the printer, Settings → Device → Printer. Use the printer serial, not the AMS serial. <a href="https://wiki.bambulab.com/en/general/find-sn" target="_blank" rel="noopener noreferrer">Bambu Lab Wiki: finding your serial number</a>.</small>
 <label for="printerCode">Printer LAN access code</label><input id="printerCode" type="password" maxlength="128" autocomplete="new-password"><small id="printerCodeHint">On the printer's WLAN screen, find its local access code. It is not the Bambu Lab account password. <a href="https://wiki.bambulab.com/en/knowledge-sharing/enable-lan-mode" target="_blank" rel="noopener noreferrer">Bambu Lab Wiki: local network connection settings</a>.</small>
-<details id="certificateHelp"><summary>Prepare the verified printer certificate (one-time)</summary>
+<p>AMS-Touch automatically verifies your printer using the bundled public Bambu printer CA and your printer serial. The verified printer certificate is saved locally; no certificate preparation, extra mount, or terminal command is normally required.</p>
+<details id="certificateHelp"><summary>Advanced: if automatic certificate verification fails</summary>
 <p id="certificateStatus"></p><p>On the Docker host, run the verified certificate helper. It copies the public CA from the trusted local Bambu Studio installation, verifies the printer's serial and TLS connection, and saves the verified leaf in AMS-Touch's appdata folder. No printer password is needed by this script, and no extra volume mapping is needed.</p>
 <label for="studioContainer">Bambu Studio container name (for the command only)</label><input id="studioContainer" value="bambustudio" maxlength="128" autocomplete="off">
 <label for="hostAppdata">AMS-Touch host appdata path (for the command only)</label><input id="hostAppdata" value="/mnt/user/appdata/ams-touch-unraid" maxlength="512" autocomplete="off">
 <pre id="helperCommand" tabindex="0">Enter the printer IP and serial above to generate the command.</pre>
 <p>Read the helper's result. If it reports success, refresh the certificate status below. Never accept a printer's unverified certificate.</p><button id="checkCertificate" type="button" class="secondary">Check certificate file</button>
-</details>
 <label class="check"><input id="verifiedLeaf" type="checkbox"> I prepared this printer's certificate with the verified helper (or independently verified the exact printer leaf).</label>
-<small>Printer TLS verification remains enabled and known legacy certificate compatibility is selected automatically. Existing trusted certificate settings are retained if the same printer is configured without selecting the helper file.</small>
+<small>Leave unchecked for automatic verification. Printer TLS verification remains enabled and known legacy certificate compatibility is selected automatically.</small></details>
 </div>
 </section>
 <div class="settingsActions"><button id="saveSettings" type="submit">Save and apply settings</button><a class="settingsLink" href="/">Cancel</a></div><p class="note">Settings are stored in your private appdata directory. The application reloads its local connection after saving. No Docker socket is needed. Keep the WebUI on a trusted LAN or behind a trusted HTTPS reverse proxy; never expose it to the internet.</p>

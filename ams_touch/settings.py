@@ -12,6 +12,7 @@ from urllib.parse import urlsplit
 from .diagnostics import SetupError, regular_file
 from .pelorus import Pelorus
 from .telemetry import Config, tls_context
+from .printer_trust import enroll_printer
 
 # Deliberately exclude the WebUI credentials, advanced paths, and runtime controls.
 MANAGED = frozenset((
@@ -103,7 +104,7 @@ class Settings:
                 with context.wrap_socket(sock,server_hostname=cfg.serial) as peer:
                     if peer.getpeercert(binary_form=True)!=expected: raise ValueError
         except (OSError,ValueError,UnicodeError,SetupError):
-            raise ValueError('Could not verify the exact printer certificate and serial. Check printer connectivity and rerun the verified certificate helper.') from None
+            raise ValueError('Could not verify the exact printer certificate and serial. Check printer connectivity, IP and serial; retry automatic verification or use the advanced verified certificate option.') from None
 
     def public(self):
         e=self.effective()
@@ -178,19 +179,15 @@ class Settings:
             else:
                 raise ValueError('Enter the printer LAN access code.')
             if verified:
-                # The documented host helper authenticates the serial against the installed
-                # Studio CA and pins that exact leaf. No new Docker mount or unverified fetch.
+                # Advanced fallback: an independently verified exact printer leaf.
                 regular_file(self.leaf,'mqtt_certificate_missing','mqtt_certificate_unreadable')
                 new.update(AMS_MQTT_CA_FILE=str(self.leaf),AMS_MQTT_TLS_VERIFY='true',
                            AMS_MQTT_TLS_CHECK_HOSTNAME='false',AMS_MQTT_TLS_LEGACY_CERT='auto')
-            elif (host==old.get('AMS_MQTT_HOST') and serial==old.get('AMS_MQTT_SERIAL') and
-                  old.get('AMS_MQTT_CA_FILE') and old.get('AMS_MQTT_TLS_VERIFY','true')=='true'):
-                # Existing independently configured trust is preserved only for the same identity.
-                regular_file(old['AMS_MQTT_CA_FILE'],'mqtt_certificate_missing','mqtt_certificate_unreadable')
-                for key in ('AMS_MQTT_CA_FILE','AMS_MQTT_TLS_VERIFY','AMS_MQTT_TLS_CHECK_HOSTNAME','AMS_MQTT_TLS_LEGACY_CERT'):
-                    if key in old: new[key]=old[key]
             else:
-                raise ValueError('Prepare the verified printer certificate using the instructions, then confirm it was verified.')
+                # Validate the user-supplied private address/serial/code before connecting.
+                # Ignore old trust until the new exact peer has been authenticated.
+                new.update(AMS_MQTT_CA_FILE='',AMS_MQTT_TLS_VERIFY='true',
+                           AMS_MQTT_TLS_CHECK_HOSTNAME='true',AMS_MQTT_TLS_LEGACY_CERT='false')
         # Do not let invalid-file recovery accidentally reintroduce previously supplied secrets.
         effective={**old,**new}
         client=Pelorus(env=effective)
@@ -204,7 +201,13 @@ class Settings:
             raise
         except (ValueError,TypeError):
             raise ValueError('Check the printer private IPv4 address, serial and LAN access code.') from None
-        if cfg and verified: self.verify_leaf(cfg)
+        if cfg:
+            if not verified:
+                pin=enroll_printer(cfg.host,cfg.serial,self.data)
+                new.update(AMS_MQTT_CA_FILE=pin,AMS_MQTT_TLS_VERIFY='true',
+                           AMS_MQTT_TLS_CHECK_HOSTNAME='false',AMS_MQTT_TLS_LEGACY_CERT='auto')
+                cfg=Config.from_env({**old,**new})
+            self.verify_leaf(cfg)
         # Persist atomically, with private permissions; no password or access code is returned.
         with tempfile.NamedTemporaryFile(mode='w',encoding='utf-8',dir=self.data,prefix='.settings-',delete=False) as f:
             tmp=Path(f.name)

@@ -84,7 +84,7 @@ Example (placeholders, not a real printer):
     AMS_MQTT_STALE_SECONDS=300
     AMS_TEMPERATURE_UNIT=C
 
-For new native Unraid installations, the authenticated AMS-Touch **Settings** page guides you through optional MQTT setup (see [Unraid setup](UNRAID-SETUP.md)). It uses the independently verified `/data/printer-leaf.pem` directly, tests the exact peer and serial, and saves private settings. The environment configuration below remains supported for existing installations and CLI users.
+For new native Unraid installations, the authenticated AMS-Touch **Settings** page guides you through optional MQTT setup (see [Unraid setup](UNRAID-SETUP.md)). It authenticates the printer using the bundled, pinned official Bambu printer CA and serial number, stores the exact verified leaf in appdata, tests the exact peer and saves private settings. No host certificate helper is required in the ordinary WebUI flow. The environment configuration below remains supported for existing installations and CLI users.
 
 ### Find the local access code on a Bambu Lab P1S
 
@@ -121,7 +121,7 @@ longer checked. Do not use a general-purpose CA bundle with that exception.
 
 #### Automated certificate setup on the Docker host
 
-The recommended first-time path for Unraid/Linux Docker is the host-side [prepare-mqtt-certificate.sh](scripts/prepare-mqtt-certificate.sh) helper. It requires Bash, Docker CLI, GNU timeout/coreutils, and OpenSSL 3.x on the host. Download the script, review it, and supply the trusted Bambu Studio container name, the printer's private IPv4 address and exact serial (from its own device settings), and the existing dedicated AMS-Touch appdata directory:
+For environment-only installs or advanced fallback when automatic WebUI enrollment is unavailable, use the host-side [prepare-mqtt-certificate.sh](scripts/prepare-mqtt-certificate.sh) helper. It requires Bash, Docker CLI, GNU timeout/coreutils, and OpenSSL 3.x on the host. Download the script, review it, and supply the trusted Bambu Studio container name, the printer's private IPv4 address and exact serial (from its own device settings), and the existing dedicated AMS-Touch appdata directory:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/MrKayveman/ams-touch/main/scripts/prepare-mqtt-certificate.sh -o /tmp/prepare-mqtt-certificate.sh

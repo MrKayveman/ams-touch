@@ -5,7 +5,7 @@
 - Automate verification and preparation of the printer MQTT certificate; choose the known legacy compatibility exception using the actual container TLS runtime and the exact trusted leaf.
 - Diagnose certificate/secret mount, appdata, Pelorus TLS/authentication/connection and MQTT setup problems with sanitized actionable messages.
 - Request one verified initial status snapshot, preserve existing idle and GUI guards, and wait for Bambu Studio desktop readiness before automatic reads.
-- Simplify the Unraid template to four required install fields; configure Studio, preferences and optional MQTT through authenticated WebUI Settings with private persistence and safe application reload. Keep verified certificate preparation guided and reuse its appdata file without an extra mount.
+- Simplify the Unraid template to four required install fields; configure Studio, preferences and optional MQTT through authenticated WebUI Settings with private persistence and safe application reload. Automatically authenticate printer certificates using the pinned official Bambu CA, verify the serial and save a fingerprint-specific local pin; retain the helper for advanced fallback.
 - Open the dashboard during a prolonged startup wait without canceling the read. Independent native Auto Start toggles support normal boot without a follower script.
 
 ## 0.1.8 — container distribution and fast GUI defaults

@@ -5,7 +5,7 @@ import tempfile
 from pathlib import Path
 
 MESSAGES = {
-    'mqtt_certificate_missing': 'Printer MQTT certificate missing. In Settings, prepare the verified printer leaf in appdata at /data/printer-leaf.pem. For environment-only installs, mount the host file read-only at /certs/printer-ca.pem and set AMS_MQTT_CA_FILE. Do not use PELORUS_CA_FILE.',
+    'mqtt_certificate_missing': 'Printer MQTT certificate missing. Open Settings and save to automatically verify the printer and restore its local pin. For the advanced helper fallback, prepare the independently verified printer leaf in appdata at /data/printer-leaf.pem. For environment-only installs, mount the host file read-only at /certs/printer-ca.pem and set AMS_MQTT_CA_FILE. Do not use PELORUS_CA_FILE.',
     'mqtt_certificate_unreadable': 'Printer MQTT certificate unreadable or not a file. Check appdata or its read-only mount and ensure UID 10001 can read the verified file. A host path alone is not a container mount.',
     'mqtt_secret_missing': 'MQTT access-code file missing. Mount the private file read-only and set AMS_MQTT_ACCESS_CODE_FILE to its container path, or clear that variable and supply the LAN access code directly.',
     'mqtt_secret_unreadable': 'MQTT access-code file unreadable or not a file. Check the read-only mount and UID 10001 permissions, or use the direct LAN access-code setting instead.',
