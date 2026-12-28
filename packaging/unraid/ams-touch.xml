@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Container version="2">
+  <Name>AMS-Touch</Name>
+  <Repository>ghcr.io/mrkayveman/ams-touch:latest</Repository>
+  <Registry>https://github.com/MrKayveman/ams-touch/pkgs/container/ams-touch</Registry>
+  <Network>bridge</Network>
+  <Shell>sh</Shell>
+  <Privileged>false</Privileged>
+  <Project>https://mrkayveman.me/ams-touch/</Project>
+  <Support>https://github.com/MrKayveman/ams-touch/issues</Support>
+  <ReadMe>https://github.com/MrKayveman/ams-touch/blob/main/PACKAGING.md</ReadMe>
+  <Overview>Touch-first filament profile and color management for the Bambu Lab P1S with one original four-slot AMS. Requires a separate, running LinuxServer Bambu Studio container with Pelorus enabled, the Bambu Network plug-in installed, and a connected printer. Validated on x86-64 Unraid only. Native Windows Bambu Studio is unsupported. Optional read-only MQTT telemetry. Keep the printer idle, reserve the Bambu Studio GUI and review settings before applying. Independent community preview; not affiliated with Bambu Lab or LinuxServer.io.</Overview>
+  <Category>Tools:Utilities</Category>
+  <Beta>true</Beta>
+  <License>AGPL-3.0-only</License>
+  <Requires>LinuxServer Bambu Studio with Pelorus, a connected P1S and one original four-slot AMS. Prepare the dedicated appdata directory with ownership 10001:10001 before installation. See Read Me First.</Requires>
+  <Icon>https://raw.githubusercontent.com/MrKayveman/ams-touch/main/packaging/unraid/icon.svg</Icon>
+  <Screenshot>https://raw.githubusercontent.com/MrKayveman/ams-touch/main/screenshots/main-interface.png</Screenshot>
+  <WebUI>http://[IP]:[PORT:8080]/</WebUI>
+  <ExtraParams>--cap-drop=ALL --security-opt=no-new-privileges:true</ExtraParams>
+  <PostArgs>serve</PostArgs>
+  <Config Name="WebUI Port" Target="8080" Default="8080" Mode="tcp" Description="Trusted LAN only; HTTP Basic authentication is not encrypted. Never forward to the internet. Use a trusted HTTPS reverse proxy when possible." Type="Port" Display="always" Required="true" Mask="false"/>
+  <Config Name="Appdata" Target="/data" Default="/mnt/user/appdata/ams-touch" Mode="rw" Description="Dedicated persistent directory. Create it and set owner 10001:10001 with mode 0700 before installing. Never share this path with an active Compose instance." Type="Path" Display="always" Required="true" Mask="false"/>
+  <Config Name="WebUI username" Target="AMS_WEB_USER" Default="admin" Mode="" Description="Username for AMS-Touch itself." Type="Variable" Display="always" Required="true" Mask="false"/>
+  <Config Name="WebUI password" Target="AMS_WEB_PASSWORD" Default="" Mode="" Description="Choose a unique password of at least 12 characters; do not reuse Bambu Studio credentials." Type="Variable" Display="always" Required="true" Mask="true"/>
+  <Config Name="Bambu Studio Pelorus URL" Target="PELORUS_URL" Default="" Mode="" Description="Enter the HTTPS address ending in /api/pelorus for the already configured LinuxServer Bambu Studio container, including its mapped port (normally 3001)." Type="Variable" Display="always" Required="true" Mask="false"/>
+  <Config Name="Bambu Studio WebUI username" Target="PELORUS_USERNAME" Default="" Mode="" Description="CUSTOM_USER configured in the separate Bambu Studio container." Type="Variable" Display="always" Required="true" Mask="false"/>
+  <Config Name="Bambu Studio WebUI password" Target="PELORUS_PASSWORD" Default="" Mode="" Description="PASSWORD configured in the separate Bambu Studio container." Type="Variable" Display="always" Required="true" Mask="true"/>
+  <Config Name="Verify Pelorus TLS" Target="PELORUS_TLS_VERIFY" Default="true|false" Mode="" Description="Keep true with a trusted certificate; if Bambu Studio uses an untrusted self-signed certificate, mount its trusted CA or explicitly set false only on an isolated trusted LAN." Type="Variable" Display="always" Required="true" Mask="false"/>
+  <Config Name="Pelorus trusted CA file" Target="PELORUS_CA_FILE" Default="" Mode="" Description="Optional container path for a trusted CA certificate; add a separate read-only path mapping when required." Type="Variable" Display="advanced" Required="false" Mask="false"/>
+  <Config Name="Temperature units" Target="AMS_TEMPERATURE_UNIT" Default="C|F" Mode="" Description="C for Celsius or F for Fahrenheit." Type="Variable" Display="always" Required="true" Mask="false"/>
+  <Config Name="Catalog due interval (minutes)" Target="AMS_CATALOG_REFRESH_MINUTES" Default="30" Mode="" Description="0 disables due reminders; refresh remains manually initiated." Type="Variable" Display="advanced" Required="true" Mask="false"/>
+  <Config Name="Automatic startup read" Target="AMS_AUTO_READ_ON_START" Default="false|true" Mode="" Description="Disabled for a safe first install. Enable only after verified MQTT is configured, a valid catalog exists and Studio is reserved every time AMS-Touch starts." Type="Variable" Display="advanced" Required="true" Mask="false"/>
+  <Config Name="Optional MQTT telemetry" Target="AMS_MQTT_ENABLED" Default="false|true" Mode="" Description="Keep disabled until you configure host, serial, access code and certificate verification using MQTT-TELEMETRY.md. Passive read-only telemetry." Type="Variable" Display="advanced" Required="true" Mask="false"/>
+</Container>
