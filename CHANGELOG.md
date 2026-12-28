@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0 — first-run setup and startup reliability
+## 0.2.0 — 2026-12-28 — first-run setup and startup reliability
 
 - Automate verification and preparation of the printer MQTT certificate; choose the known legacy compatibility exception using the actual container TLS runtime and the exact trusted leaf.
 - Diagnose certificate/secret mount, appdata, Pelorus TLS/authentication/connection and MQTT setup problems with sanitized actionable messages.
@@ -10,6 +10,7 @@
 - Show verification/reconnection progress after saving WebUI Settings, automatically return to the dashboard once the reloaded application is reachable, and leave validation errors actionable without replaying a save.
 - Retry startup-only preflight before any GUI interaction if Studio is still loading after host boot. Allow a longer bounded wait after one guarded Device navigation, recheck verified idle, and never replay an attempted action or slot read. Distinguish transient Pelorus HTTPS handshake failures from actual certificate verification failures, retrying only the former during startup.
 - Keep Settings separate from display preferences with an accessible, touch-sized gear button at the right of the dashboard header.
+- Live validation: native Unraid first-run setup, certificate enrollment, slot/catalog reads, fast assignment/readback, verified telemetry, delayed Studio startup and automatic four-slot read after an actual NAS reboot. Final runtime candidate `843b9caad1b9`: 346 Python tests, 7 JavaScript tests and image smoke check passed. Physical startup-during-print test remains open ([#38](https://github.com/MrKayveman/ams-touch/issues/38)); wider compatibility and Community Applications catalog review remain outstanding.
 
 ## 0.1.8 — container distribution and fast GUI defaults
 
