@@ -123,7 +123,7 @@ docker compose --env-file env.local up -d --build
 docker compose --env-file env.local logs -f ams-touch
 ```
 
-This builds from source; no published registry image is required.
+This builds from source; no published registry image is required. Registry image and Unraid Community Apps work is staged in [PACKAGING.md](PACKAGING.md); use these source instructions until a public image and CA installation have been verified.
 
 **Container startup and dependency modes (same Docker host).** Set the following in
 `env.local`; the default/migration-safe mode is `explicit`:
