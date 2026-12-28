@@ -29,9 +29,14 @@ from .preset_lookup import resolve as resolve_presets
 
 SLOTS=('A1','A2','A3','A4')
 STARTUP_READ_TIMEOUT=600
+STARTUP_NAVIGATION_TIMEOUT=90
+STARTUP_STUDIO_WAIT='Waiting for Bambu Studio Device tab and AMS controls to become ready. Check its container if this persists.'
 
 class PrinterUnavailable(ValueError):
     pass
+
+class StartupPreflightPending(RuntimeError):
+    """Startup preflight failed before any GUI interaction was attempted."""
 
 def valid_snapshot(data):
     if not isinstance(data,dict): return False
@@ -163,9 +168,15 @@ class WebState:
                 if self.fast_read({'idle_mode':'auto'}) is None:
                     self.startup_studio_ready()
                 if time.monotonic()>=deadline or self.startup_cancel.is_set(): break
-                self.start({'action':'read','confirmed':True,'idle_mode':'auto'},startup=True)
-                print('Startup AMS read: started using verified idle evidence.',flush=True)
-                return
+                # The startup waiter owns the read attempt. A pre-interaction
+                # readiness failure can release the lock and return to waiting.
+                retry=self.start({'action':'read','confirmed':True,'idle_mode':'auto'},startup=True,startup_deadline=deadline)
+                if not retry:
+                    self.startup_cancel.set()
+                    return
+                if wait_message!=STARTUP_STUDIO_WAIT:
+                    print('Startup AMS read: '+STARTUP_STUDIO_WAIT,flush=True)
+                wait_message=STARTUP_STUDIO_WAIT
             except PrinterUnavailable:
                 wait_message='Waiting for a current report confirming the printer and AMS are idle.'
             except SetupError as exc:
@@ -187,7 +198,7 @@ class WebState:
                 print('Startup AMS read: skipped; '+wait_message,flush=True)
             self.startup_cancel.set()
 
-    def start(self, data, *, startup=False):
+    def start(self, data, *, startup=False,startup_deadline=None):
         if not isinstance(data,dict) or data.get('confirmed') is not True: raise ValueError('Confirm printer idle and reserve Bambu Studio.')
         action=data.get('action')
         if action not in ('read','refresh','assign'): raise ValueError('Invalid operation')
@@ -211,12 +222,17 @@ class WebState:
                 expected={k:expected[k] for k in ('profile','color')}
                 if not isinstance(data.get('remember',False),bool): raise ValueError('Invalid remember option')
             # An accepted manual operation takes precedence over the startup waiter.
-            self.startup_cancel.set()
+            if not startup: self.startup_cancel.set()
             self.job={'state':'running','message':'Automatic startup AMS read: waiting for GUI lock...' if startup else 'Waiting for GUI lock...','action':action}
             if startup: self.job['startup']='reading'
             if action=='refresh' and not status(self.catalog)['last_sync']:
                 self.job['initial_setup']=True
-            threading.Thread(target=self.run,args=(dict(data),expected),daemon=True).start()
+            if not startup:
+                threading.Thread(target=self.run,args=(dict(data),expected),daemon=True).start()
+                return
+        # Already on the startup worker thread; do not spawn an untracked read
+        # or cancel the waiter until the attempt has succeeded or failed finally.
+        return self.run(dict(data),expected,startup=True,startup_deadline=startup_deadline)
     def progress(self,message,step=None,total=None):
         with self.guard:
             self.job['message']=message
@@ -304,7 +320,7 @@ class WebState:
             return None
         return observed
 
-    def run(self,data,expected):
+    def run(self,data,expected,*,startup=False,startup_deadline=None):
         action=data['action']; new_slots=None; catalog_saved=False
         try:
             with operation_lock(self.data):
@@ -324,7 +340,30 @@ class WebState:
                     client=self.factory()
                     self.progress("Checking Bambu Studio windows and Device tab...")
                     with timed('WebUI GUI preflight'):
-                        detection=preflight(client,before_recovery=lambda:self.require_available(data))
+                        if startup:
+                            interaction_attempted=False
+                            def before_action():
+                                nonlocal interaction_attempted
+                                self.require_available(data)
+                                if startup_deadline is not None and time.monotonic()>=startup_deadline:
+                                    raise StartupPreflightPending()
+                                interaction_attempted=True
+                            navigation_timeout=STARTUP_NAVIGATION_TIMEOUT
+                            if startup_deadline is not None:
+                                navigation_timeout=min(navigation_timeout,max(0,startup_deadline-time.monotonic()))
+                            try:
+                                detection=preflight(client,before_recovery=before_action,before_action=before_action,navigation_timeout=navigation_timeout)
+                            except (GUIBlocked,SetupError) as exc:
+                                client.close()
+                                if interaction_attempted or (isinstance(exc,SetupError) and exc.code not in ('pelorus_connection','pelorus_response')):
+                                    raise
+                                raise StartupPreflightPending() from None
+                            # A confirmed navigation may have spent the remaining
+                            # startup window. Do not open any slot after it expires.
+                            if startup_deadline is not None and time.monotonic()>=startup_deadline:
+                                raise StartupPreflightPending()
+                        else:
+                            detection=preflight(client,before_recovery=lambda:self.require_available(data))
                     with timed('WebUI GUI activity inspection'):
                         if os.environ.get("AMS_REUSE_PREFLIGHT_DETECTION","true").lower()=="true" and isinstance(detection,tuple) and len(detection)==3:
                             activity=inspect_activity(client,detection=detection)
@@ -381,6 +420,13 @@ class WebState:
             with self.guard:
                 if new_slots is not None: self.slots=new_slots
                 self.job={'state':'done','message':message,'action':action}
+            if startup: print('Startup AMS read: completed using verified idle evidence.',flush=True)
+        except StartupPreflightPending:
+            # The GUI lock has exited before exposing idle/waiting, so a manual
+            # operation can safely supersede the startup attempt between probes.
+            with self.guard:
+                self.job={'state':'idle','startup':'waiting','message':STARTUP_STUDIO_WAIT}; self.slots=[]
+            return True
         except SetupError as exc:
             message=MESSAGES[exc.code]+' Read AMS again before editing; do not resend an uncertain assignment.'
             print('AMS-Touch setup: '+MESSAGES[exc.code],flush=True)
