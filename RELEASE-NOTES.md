@@ -20,4 +20,10 @@ Existing template installations retain saved environment values and mappings. Re
 
 - **AMS profiles or colors revert after successful readback:** Similar rollback has been reported in Bambu Studio independent of AMS-Touch ([upstream issue #13830](https://github.com/bambulab/BambuStudio/issues/13830)). Restarting the Bambu Studio container while the printer is idle may restore normal synchronization. Verify a manual Studio edit persists, then read AMS again before editing or printing. See the [troubleshooting workaround](README.md#known-upstream-issue-ams-filament-settings-revert-after-a-successful-assignment) and [AMS-Touch #34](https://github.com/MrKayveman/ams-touch/issues/34). The underlying cause is not confirmed; no assignment timing changes or automatic retries are introduced.
 
-Community Applications submission remains pending; the pre-release candidate requires full CI and live fresh-install/restart/assignment validation before stable publishing.
+## Validation and remaining scope
+
+The maintainer verified a clean native Unraid installation, WebUI setup and certificate enrollment, catalog and slot reads, fast assignment/readback, MQTT telemetry, delayed Bambu Studio startup and automatic AMS reading after an actual NAS reboot. The final runtime candidate `candidate-843b9caad1b9` passed 346 Python tests, seven JavaScript tests and the container smoke test. Startup during an active print has automated idle-gating coverage but still requires [physical validation (#38)](https://github.com/MrKayveman/ams-touch/issues/38). Wider printer/desktop compatibility remains unvalidated. Community Applications catalog review is separate from the GitHub release; until approved, use the registry image/manual native template.
+
+## Docker images
+
+The release workflow builds and validates the image before publishing `ghcr.io/mrkayveman/ams-touch:0.2.0` and `:latest`. Pin `:0.2.0` for a predictable version; use [PACKAGING.md](PACKAGING.md) for installation and rollback.
