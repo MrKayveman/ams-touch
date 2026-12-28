@@ -121,6 +121,15 @@ Use a trusted CA read-only mount if required (see step 4 below); the optional ho
    needed. Re-enable the verified original installation and any existing host
    follower. Never share the same data directory between active instances.
 
+## Troubleshooting: catalog refresh fails on fresh Unraid installation
+
+If the WebUI starts but shows **Catalog refresh failed. Check Bambu Studio Device tab, close unexpected dialogs and retry.** even with the printer and AMS visible, check the Pelorus TLS configuration. LinuxServer's Bambu Studio container uses a self-signed HTTPS certificate by default, while the Unraid template enables TLS verification. Without a trusted certificate and matching hostname, the application may fail before any GUI interaction occurs. Accepting the browser's self-signed certificate warning does not establish trust inside AMS-Touch.
+
+- **Preferred:** configure a trusted certificate matching the Pelorus URL; add a read-only path mapping for a verified CA/certificate at `/certs/pelorus-ca.pem` and set **Pelorus trusted CA file** to that container path if required. Keep **Verify Pelorus TLS** set to `true`.
+- **Trusted isolated LAN only:** if the default self-signed certificate is not trusted and a trusted certificate cannot yet be configured, explicitly change **Verify Pelorus TLS** to `false` in the Unraid container editor and click Apply. This keeps HTTPS encryption but skips server identity verification and makes connections susceptible to interception or impersonation. The template retains the secure `true` default and never downgrades automatically.
+
+After recreation, reserve Bambu Studio, confirm idle, and retry Refresh catalog. If the error remains, verify the URL, container WebUI credentials and network reachability before changing GUI settings. This setting is unrelated to MQTT's separate printer certificate trust. Do not expose AMS-Touch or Pelorus directly to the internet. See [the README troubleshooting guide](README.md#catalog-refresh-fails-even-though-bambu-studio-is-on-the-device-tab).
+
 ## Candidate validation record
 
 - Candidate `candidate-40de94f29020` (v0.1.7 base) pulled successfully on FrankenNAS on December 28, 2026. The public download, Linux AMD64 architecture, authentication, non-root UID/GID, writable isolated appdata, catalog refresh, saved snapshot persistence, TLS-verified MQTT humidity/temperature and idle status, and gated automatic startup read were verified by the maintainer.
