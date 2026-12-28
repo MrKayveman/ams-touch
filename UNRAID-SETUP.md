@@ -29,11 +29,13 @@ Keep bridge networking and privileged mode off. Do not mount the Docker socket. 
 
 ## 3. Configure AMS-Touch in the WebUI
 
+**Use a desktop or laptop for the initial setup if possible.** Entering connection addresses, credentials and the printer serial is much easier with a keyboard. After configuration and the first catalog refresh, the normal AMS-Touch dashboard is designed for touchscreen use, including a dedicated tablet next to the printer. A desktop browser remains supported for everyday use too.
+
 Open **Settings**. Supply the mapped HTTPS Bambu Studio address, e.g. `https://YOUR_NAS_IP:3001/api/pelorus`, and its **container WebUI** username and password, not its Bambu Lab cloud credentials. Select Celsius or Fahrenheit.
 
 Keep **Verify Bambu Studio HTTPS certificate** enabled if the certificate is trusted and matches the address. LinuxServer may use a self-signed certificate. Prefer a trusted CA; if necessary on an isolated, trusted LAN, explicitly disable this check. HTTPS remains encrypted but server identity is no longer verified. Never disable printer MQTT TLS verification to solve a Pelorus error. To use a custom trusted Pelorus CA, advanced operators can mount it read-only and supply `PELORUS_CA_FILE` as an environment variable.
 
-**Save and apply settings** tests the Studio desktop API (no clicks or changes), saves the connection privately in appdata and reloads the application automatically. It does not restart the Docker container. On the dashboard refresh the filament catalog once after confirming the printer is idle and Studio is reserved. Four verified slots should appear.
+**Save and apply settings** tests the Studio desktop API (no clicks or changes), saves the connection privately in appdata and reloads the application automatically. A loading screen shows the verification and reconnection progress, then returns to the dashboard when the updated application is reachable. It does not restart the Docker container. If validation fails, correct the highlighted status message in Settings; if reconnection takes longer, use Retry connection rather than submitting again. On the dashboard refresh the filament catalog once after confirming the printer is idle and Studio is reserved. Four verified slots should appear.
 
 Optional MQTT telemetry and automatic startup reads can be configured before or later. If MQTT is disabled, manual idle confirmation remains available.
 

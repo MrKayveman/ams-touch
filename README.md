@@ -2,6 +2,8 @@
 
 A lightweight, touch-first control panel for changing filament profiles and colors on a Bambu Lab P1S with one original four-slot AMS. Reuse an old tablet, or use a richer dashboard on a modern computer.
 
+For first-time configuration, a desktop or laptop with a keyboard is recommended. Once setup and the initial catalog refresh are complete, the everyday filament-management dashboard is designed for touchscreen use.
+
 **v0.1.8 — prebuilt container distribution and fast GUI defaults.** [Releases](https://github.com/MrKayveman/ams-touch/releases) · [Release notes](RELEASE-NOTES.md) · [Upgrade and rollback](DEPLOYMENT.md). Unofficial community project; not affiliated with Bambu Lab or LinuxServer.io. Tested on one printer and deployment. Not a replacement for Bambu Studio.
 
 ## Why AMS-Touch?

@@ -13,3 +13,5 @@
 .settingsCard summary{cursor:pointer;font-weight:600}.settingsCard pre{white-space:pre-wrap;overflow-wrap:anywhere;user-select:all;background:#0d1c23;padding:.8rem;border-radius:.4rem;font-size:.88rem}
 .settingsActions{display:flex;gap:1.2rem;align-items:center;margin:1rem 0}
 .settingsMain [hidden]{display:none!important}
+.settingsPage #loadingLinks{margin-top:1rem}
+.settingsPage #loadingLinks a{color:#83eac5}
