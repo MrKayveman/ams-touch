@@ -68,6 +68,8 @@ Live tests used an x86-64 Unraid host, a P1S (firmware reported as 01.10.00.00),
 
 ## Install
 
+Unraid native Docker template users: start with the [first-time setup and defaults guide](UNRAID-SETUP.md), including optional MQTT and certificate settings. The source-based install below is still supported.
+
 ### 1. Prepare Bambu Studio
 
 Install [LinuxServer Bambu Studio](https://docs.linuxserver.io/images/docker-bambustudio/) using its normal persistent `/config` mount. Preserve existing data when upgrading. Configure these supported environment variables in its container template:
