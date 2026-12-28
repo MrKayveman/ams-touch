@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-label="AMS-Touch">
+  <rect x="4" y="4" width="248" height="248" rx="48" fill="#0e1623" stroke="#314758" stroke-width="8"/>
+  <rect x="37" y="42" width="182" height="154" rx="21" fill="#182737" stroke="#65d8ff" stroke-width="5"/>
+  <g fill="none" stroke-width="13">
+    <circle cx="88" cy="88" r="28" stroke="#eef2f7"/>
+    <circle cx="167" cy="88" r="28" stroke="#65d8ff"/>
+    <circle cx="88" cy="151" r="28" stroke="#f6a35b"/>
+    <circle cx="167" cy="151" r="28" stroke="#63d7a1"/>
+  </g>
+  <g fill="#0e1623">
+    <circle cx="88" cy="88" r="10"/><circle cx="167" cy="88" r="10"/>
+    <circle cx="88" cy="151" r="10"/><circle cx="167" cy="151" r="10"/>
+  </g>
+  <path d="M139 163V119a9 9 0 0 1 18 0v27l15-7 24 12a13 13 0 0 1 7 13v27c0 24-19 37-42 37h-5l-24-34a15 15 0 0 1 8-23z" fill="#65d8ff" stroke="#0e1623" stroke-width="7" stroke-linejoin="round"/>
+</svg>
