@@ -68,7 +68,7 @@ Live tests used an x86-64 Unraid host, a P1S (firmware reported as 01.10.00.00),
 
 ## Install
 
-Unraid native Docker template users: start with the [first-time setup and defaults guide](UNRAID-SETUP.md), including optional MQTT and certificate settings. The source-based install below is still supported.
+Unraid native Docker template users: start with the [first-time setup and defaults guide](UNRAID-SETUP.md), with the authenticated WebUI connection and optional MQTT setup wizard. The source-based install below is still supported.
 
 ### 1. Prepare Bambu Studio
 
@@ -229,7 +229,7 @@ docker compose --env-file env.local logs --tail 100 ams-touch
 
 **Symptom:** AMS-Touch reports `Catalog refresh failed. Check Bambu Studio Device tab, close unexpected dialogs and retry.` The printer and AMS are already visible in Bambu Studio, and the AMS-Touch WebUI is running. This generic message can also indicate a connection failure to Pelorus, rather than a problem with the GUI.
 
-**Likely cause on a fresh Unraid install:** the [LinuxServer Bambu Studio container](https://docs.linuxserver.io/images/docker-bambustudio/) normally uses a self-signed HTTPS certificate. The Unraid template defaults to `PELORUS_TLS_VERIFY=true` and does not supply a trusted CA automatically. If the certificate is not trusted, or its hostname does not match the Pelorus URL, AMS-Touch cannot verify the upstream HTTPS connection. This prevents catalog discovery and may prevent other GUI operations, even though Bambu Studio itself looks ready. A browser certificate exception does not configure trust inside the AMS-Touch container.
+**Likely cause on a fresh Unraid install:** the [LinuxServer Bambu Studio container](https://docs.linuxserver.io/images/docker-bambustudio/) normally uses a self-signed HTTPS certificate. The WebUI setup defaults to `PELORUS_TLS_VERIFY=true` and does not supply a trusted CA automatically. If the certificate is not trusted, or its hostname does not match the Pelorus URL, AMS-Touch cannot verify the upstream HTTPS connection. This prevents catalog discovery and may prevent other GUI operations, even though Bambu Studio itself looks ready. A browser certificate exception does not configure trust inside the AMS-Touch container.
 
 **Preferred fix:** use a trusted Pelorus server certificate that matches the hostname in `PELORUS_URL`. For a private CA or a self-signed certificate suitable for explicit trust, mount the independently verified certificate/CA read-only at `/certs/pelorus-ca.pem`, set `PELORUS_CA_FILE=/certs/pelorus-ca.pem`, and leave `PELORUS_TLS_VERIFY=true`. Ensure the mounted file is readable by UID 10001. See the certificate guidance above.
 

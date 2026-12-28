@@ -4,7 +4,7 @@ var state=null,catalog=[],selected=null,pending=false,lastJob='',pane='Material'
 function request(method,url,data,callback){var x=new XMLHttpRequest();x.open(method,url,true);x.timeout=15000;if(method==='POST'){x.setRequestHeader('Content-Type','application/json');x.setRequestHeader('X-AMS-CSRF',state.csrf);}var completed=false;function finish(){if(completed)return;completed=true;var r;try{r=JSON.parse(x.responseText);}catch(e){r={error:'Connection or authentication error'};callback(false,r);return;}callback(x.status>=200&&x.status<300,r);}x.onreadystatechange=function(){if(x.readyState===4)finish();};x.onerror=x.ontimeout=x.onabort=finish;x.send(data?JSON.stringify(data):null);}
 function text(el,t){el.textContent=t;}
 function slotLabel(slot){return /^A[1-4]$/.test(slot)?'Slot '+slot.slice(1):'Unknown slot';}
-function busy(){return pending||!state||!!state.data_diagnostic||state.job.state==='running'||(!needsSetup()&&!ready());}
+function busy(){return pending||!state||!!state.settings_required||!!state.data_diagnostic||state.job.state==='running'||(!needsSetup()&&!ready());}
 function needsSetup(){return !!state&&(!state.catalog.last_sync||(state.job.state==='running'&&state.job.initial_setup===true));}
 function ready(){return !!state&&!needsSetup()&&catalogStamp===state.catalog.last_sync&&catalog.length>0;}
 function loadingScreen(){
@@ -33,6 +33,7 @@ function controls(){
  $('apply').hidden=mode!=='auto';
  $('applyManual').hidden=mode==='auto';
  text($('applyManual'),unavailable?'Printer busy — apply unavailable':'Confirm idle & apply');
+ var firstRunSettings=$('firstRunSettings');if(firstRunSettings)firstRunSettings.hidden=!(state&&state.settings_required);
  $('setup').hidden=!needsSetup();$('workarea').hidden=!ready();
  $('setupRefresh').disabled=b||!needsSetup()||unavailable;
  $('read').disabled=blocked||unavailable;$('refresh').disabled=blocked||unavailable;

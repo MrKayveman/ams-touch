@@ -31,10 +31,7 @@ by_target = {c.get("Target"): c for c in configs}
 for key, value in expected.items():
     assert config.get(key) == value, (key, "config.example mismatch")
     assert key not in by_target, (key, "low-level performance override should not be in the template")
-assert by_target["AMS_AUTO_READ_ON_START"].get("Default").split("|")[0] == "true"
-assert by_target["AMS_MQTT_TLS_LEGACY_CERT"].get("Default").split("|")[0] == "auto"
-assert by_target["AMS_MQTT_CA_FILE"].get("Default") == "/certs/printer-ca.pem"
-assert by_target["/certs/printer-ca.pem"].get("Mode") == "ro" and by_target["/certs/printer-ca.pem"].get("Required") == "false"
+assert set(by_target) == {"8080","/data","AMS_WEB_USER","AMS_WEB_PASSWORD"}, "Only basic Docker install settings belong in the template"
 assert ET.parse("packaging/unraid/ca_profile.xml").getroot().findtext("Profile").strip()
 ET.parse("packaging/unraid/icon.svg")
 PY
@@ -112,10 +109,12 @@ def get(path):
         assert response.status == 200, (path, response.status)
         return response.read()
 assert b"AMS-Touch" in get("/")
-for asset in ("/app.js", "/app.css", "/mode.js", "/enhanced.css"):
+for asset in ("/app.js", "/app.css", "/mode.js", "/enhanced.css", "/settings", "/settings.js", "/settings.css"):
     assert get(asset), asset
 state = json.loads(get("/api/state"))
 assert state["slots"] == [] and state["job"]["state"] == "idle", state["job"]
+assert state["settings_required"] is True
+settings=json.loads(get("/api/settings")); assert not settings["configured"] and not settings["studio_password_set"] and "studio_password" not in settings
 assert json.loads(get("/api/catalog")) == []
 print("Image smoke test passed: authenticated UI, empty catalog, non-root writable data, no printer connection.")
 PY

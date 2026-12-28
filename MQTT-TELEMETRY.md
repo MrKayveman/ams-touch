@@ -84,7 +84,7 @@ Example (placeholders, not a real printer):
     AMS_MQTT_STALE_SECONDS=300
     AMS_TEMPERATURE_UNIT=C
 
-For native Unraid installations, the AMS-Touch template exposes the core MQTT settings under **Show more settings**. The [Unraid field-by-field defaults and tested P1S compatibility table](UNRAID-SETUP.md#4-optional-mqtt-defaults-vs-the-tested-original-p1s-setup) distinguishes the secure default values from the optional certificate-specific exceptions. Keep telemetry disabled until the printer IP, serial, LAN access code (or private access-code file), and certificate trust are configured. Certificate paths refer to files inside the AMS-Touch container; add a read-only Path mapping for any host certificate or secret file. The separate **Automatic startup read** option can then be enabled once the catalog exists and verified idle reports have been received. See [native template setup](PACKAGING.md#enable-mqtt-and-automatic-startup-reads-in-unraid).
+For new native Unraid installations, the authenticated AMS-Touch **Settings** page guides you through optional MQTT setup (see [Unraid setup](UNRAID-SETUP.md)). It uses the independently verified `/data/printer-leaf.pem` directly, tests the exact peer and serial, and saves private settings. The environment configuration below remains supported for existing installations and CLI users.
 
 ### Find the local access code on a Bambu Lab P1S
 
