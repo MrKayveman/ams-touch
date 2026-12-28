@@ -7,7 +7,7 @@
 - Specific WebUI and log diagnostics for missing certificate mounts, unreadable secret files, write failures, Pelorus connection/TLS/authentication and MQTT setup errors.
 - Four-field Unraid template, authenticated WebUI setup for Studio and optional MQTT, private appdata settings persistence, automatic local application reload and automatic verified certificate enrollment. Performance defaults remain built into the image.
 - A loading screen during setup verification and reload, followed by an automatic return to the dashboard. A desktop or laptop is recommended for the initial configuration; day-to-day use is designed for a touchscreen.
-- A read-only Bambu Studio desktop readiness check before startup reads, plus bounded preflight retries if the Studio window appears before its Device/AMS controls are ready; no replay after an attempted GUI action or slot read. Normal native Unraid boot uses independent Auto Start toggles and does not require a separate host follower script.
+- A read-only Bambu Studio desktop readiness check before startup reads, plus bounded preflight retries if the Studio window appears before its Device/AMS controls are ready; no replay after an attempted GUI action or slot read. Transient Pelorus HTTPS handshake interruptions are retried during startup, without changing TLS verification or ignoring genuine certificate verification errors. Normal native Unraid boot uses independent Auto Start toggles and does not require a separate host follower script.
 - Startup waiting screen automatically returns to the dashboard after a prolonged wait; background startup read is not canceled.
 
 ## Installation and compatibility

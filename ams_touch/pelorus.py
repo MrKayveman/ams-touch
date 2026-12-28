@@ -70,7 +70,16 @@ class Pelorus:
             raise SetupError('pelorus_authentication' if exc.code in (401,403) else 'pelorus_connection') from None
         except (urllib.error.URLError, OSError, http.client.HTTPException) as exc:
             cause = getattr(exc, 'reason', exc)
-            raise SetupError('pelorus_tls' if isinstance(cause, ssl.SSLError) else 'pelorus_connection') from None
+            # A generic TLS handshake error (e.g. EOF while Studio's proxy
+            # starts) is NOT a certificate verification failure. Keep the
+            # configured TLS context unchanged; never replay a request here.
+            if isinstance(cause, ssl.SSLCertVerificationError):
+                code='pelorus_tls'
+            elif isinstance(cause, ssl.SSLError):
+                code='pelorus_tls_handshake'
+            else:
+                code='pelorus_connection'
+            raise SetupError(code) from None
         except (json.JSONDecodeError, UnicodeError):
             raise SetupError('pelorus_response') from None
         if not isinstance(result, dict):

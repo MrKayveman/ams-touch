@@ -95,12 +95,26 @@ class InstallDiagnostics(unittest.TestCase):
             p=Pelorus()
         for failure,code in ((urllib.error.HTTPError('https://private',401,'private',{},None),'pelorus_authentication'),
                              (urllib.error.URLError(ssl.SSLCertVerificationError('private')),'pelorus_tls'),
+                             (ssl.SSLCertVerificationError('private'),'pelorus_tls'),
+                             (urllib.error.URLError(ssl.SSLEOFError('private')),'pelorus_tls_handshake'),
+                             (ssl.SSLError('private'),'pelorus_tls_handshake'),
                              (urllib.error.URLError(TimeoutError('private')),'pelorus_connection')):
             with patch.object(p,'_one_shot_api',side_effect=failure):
                 with self.assertRaises(SetupError) as error: p.desktop()
             self.assertEqual(error.exception.code,code)
             self.assertNotIn('private-password',str(error.exception))
             self.assertNotIn('https://private',str(error.exception))
+            self.assertNotIn('private',str(error.exception))
+            self.assertEqual(p.context.verify_mode,ssl.CERT_REQUIRED)
+
+    def test_pelorus_unverified_context_can_still_have_handshake_error(self):
+        p=Pelorus({'PELORUS_URL':'https://example.test:3001/api/pelorus','PELORUS_USERNAME':'test','PELORUS_PASSWORD':'example','PELORUS_TLS_VERIFY':'false'})
+        with patch.object(p,'_one_shot_api',side_effect=urllib.error.URLError(ssl.SSLEOFError('private'))) as api:
+            with self.assertRaises(SetupError) as error: p.desktop()
+        api.assert_called_once()
+        self.assertEqual(error.exception.code,'pelorus_tls_handshake')
+        self.assertEqual(p.context.verify_mode,ssl.CERT_NONE)
+        self.assertNotIn('certificate verification failed',str(error.exception))
 
 def start_message(code):
     from ams_touch.diagnostics import MESSAGES

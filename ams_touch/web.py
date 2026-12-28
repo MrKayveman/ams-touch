@@ -31,6 +31,7 @@ SLOTS=('A1','A2','A3','A4')
 STARTUP_READ_TIMEOUT=600
 STARTUP_NAVIGATION_TIMEOUT=90
 STARTUP_STUDIO_WAIT='Waiting for Bambu Studio Device tab and AMS controls to become ready. Check its container if this persists.'
+STARTUP_RETRYABLE_PELORUS=frozenset(('pelorus_connection','pelorus_response','pelorus_tls_handshake'))
 
 class PrinterUnavailable(ValueError):
     pass
@@ -180,8 +181,10 @@ class WebState:
             except PrinterUnavailable:
                 wait_message='Waiting for a current report confirming the printer and AMS are idle.'
             except SetupError as exc:
+                if exc.code=='pelorus_tls_handshake' and wait_message!=MESSAGES[exc.code]:
+                    print('Startup AMS read: '+MESSAGES[exc.code],flush=True)
                 wait_message=MESSAGES[exc.code]
-                if exc.code not in ('pelorus_connection','pelorus_response'):
+                if exc.code not in STARTUP_RETRYABLE_PELORUS:
                     break # Configuration/authentication failures need operator action.
             except (GUIBlocked, OSError, KeyError, TypeError):
                 wait_message='Waiting for Bambu Studio desktop to become ready. Check its container if this persists.'
@@ -355,7 +358,7 @@ class WebState:
                                 detection=preflight(client,before_recovery=before_action,before_action=before_action,navigation_timeout=navigation_timeout)
                             except (GUIBlocked,SetupError) as exc:
                                 client.close()
-                                if interaction_attempted or (isinstance(exc,SetupError) and exc.code not in ('pelorus_connection','pelorus_response')):
+                                if interaction_attempted or (isinstance(exc,SetupError) and exc.code not in STARTUP_RETRYABLE_PELORUS):
                                     raise
                                 raise StartupPreflightPending() from None
                             # A confirmed navigation may have spent the remaining

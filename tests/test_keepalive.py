@@ -1,3 +1,4 @@
+import ssl
 import unittest
 from unittest.mock import Mock, patch
 from ams_touch.pelorus import Pelorus
@@ -28,6 +29,13 @@ class Keepalive(unittest.TestCase):
         with self.assertRaises(SetupError) as failure: p.tool('click',at=[1,2])
         self.assertEqual(failure.exception.code,'pelorus_connection')
         self.assertNotIn('lost response',str(failure.exception))
+        c.request.assert_called_once(); c.close.assert_called_once(); self.assertIsNone(p.connection)
+    @patch('ams_touch.pelorus.http.client.HTTPSConnection')
+    def test_no_replay_after_tls_error_on_post(self,factory):
+        c=factory.return_value; c.getresponse.side_effect=ssl.SSLEOFError('private response')
+        p=Pelorus()
+        with self.assertRaises(SetupError) as failure: p.tool('click',at=[1,2])
+        self.assertEqual(failure.exception.code,'pelorus_tls_handshake')
         c.request.assert_called_once(); c.close.assert_called_once(); self.assertIsNone(p.connection)
     @patch('ams_touch.pelorus.http.client.HTTPSConnection')
     def test_non_success(self,factory):

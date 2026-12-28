@@ -106,6 +106,47 @@ class AutoReadStartup(unittest.TestCase):
         self.preflight.assert_not_called()
         self.assertIn('Bambu Studio desktop',self.state.snapshot()['job']['message'])
 
+    def test_startup_waits_through_https_handshake_failure(self):
+        from ams_touch.diagnostics import SetupError
+        self.idle()
+        self.factory.return_value.desktop.side_effect=[SetupError('pelorus_tls_handshake'),self.desktop]
+        self.state.wait_for_startup_read(timeout=2,interval=.01)
+        self.assertEqual(self.factory.return_value.desktop.call_count,2)
+        self.assertEqual(self.wait()['slots'],self.rows)
+        self.assertEqual(self.read_slot.call_count,4)
+        self.assign_slot.assert_not_called()
+
+    def test_startup_stops_on_genuine_certificate_failure(self):
+        from ams_touch.diagnostics import SetupError
+        self.idle()
+        self.factory.return_value.desktop.side_effect=SetupError('pelorus_tls')
+        self.state.wait_for_startup_read(timeout=2,interval=.01)
+        self.factory.return_value.desktop.assert_called_once()
+        self.preflight.assert_not_called()
+        self.read_slot.assert_not_called()
+        self.assertIn('certificate verification failed',self.wait()['job']['message'])
+
+    def test_startup_preflight_handshake_failure_retries_before_action(self):
+        from ams_touch.diagnostics import SetupError
+        self.idle()
+        self.preflight.side_effect=[SetupError('pelorus_tls_handshake'),None]
+        self.state.wait_for_startup_read(timeout=2,interval=.01)
+        self.assertEqual(self.preflight.call_count,2)
+        self.assertEqual(self.wait()['slots'],self.rows)
+        self.assertEqual(self.read_slot.call_count,4)
+
+    def test_startup_preflight_handshake_failure_after_action_never_replays(self):
+        from ams_touch.diagnostics import SetupError
+        self.idle()
+        def after_action(*args,**kwargs):
+            kwargs['before_action']()
+            raise SetupError('pelorus_tls_handshake')
+        self.preflight.side_effect=after_action
+        self.state.wait_for_startup_read(timeout=2,interval=.01)
+        self.preflight.assert_called_once()
+        self.read_slot.assert_not_called()
+        self.assertEqual(self.wait()['job']['state'],'error')
+
     def test_main_window_exists_before_ams_ready_retries_preflight(self):
         from ams_touch.gui import GUIBlocked
         self.idle()
