@@ -144,17 +144,19 @@ def dismiss(client,desktop,main,window,kind):
         time.sleep(.25)
     raise GUIBlocked('Dialog did not close')
 
-def preflight(client,before_recovery=None):
+def preflight(client,before_recovery=None,before_action=None,navigation_timeout=15.0):
     for _ in range(5):
         desktop=client.desktop(); main,children=layout(desktop)
         if not children:
             if not main['focused']: raise GUIBlocked('Focus Bambu Studio Device tab')
-            return ensure_device(client,desktop,main['id'],before_recovery=before_recovery)
+            options={} if before_action is None else {'before_action':before_action,'timeout':navigation_timeout}
+            return ensure_device(client,desktop,main['id'],before_recovery=before_recovery,**options)
         known=[(w,known_dialog(client,w)) for w in children]
         if any(kind is None or (w['parent']!=main['id'] and not (kind=='info' and w['parent'] is None)) for w,kind in known):
             raise GUIBlocked('Unknown blocking dialog; close it manually')
         focused=[(w,kind) for w,kind in known if w['focused']]
         if len(focused)!=1: raise GUIBlocked('Blocking dialog focus is uncertain')
+        if before_action is not None: before_action()
         dismiss(client,desktop,main,*focused[0])
     raise GUIBlocked('Too many blocking dialogs')
 
@@ -167,7 +169,7 @@ def verify_device(client,main_id):
         raise GUIBlocked('Device tab or AMS not ready')
     return detection
 
-def ensure_device(client,desktop,main_id,timeout=15.0,before_recovery=None):
+def ensure_device(client,desktop,main_id,timeout=15.0,before_recovery=None,before_action=None):
     """Initial preflight only; never navigate during assignment/readback."""
     try:
         return verify_device(client,main_id)
@@ -186,9 +188,11 @@ def ensure_device(client,desktop,main_id,timeout=15.0,before_recovery=None):
         raise GUIBlocked('Desktop changed before Device navigation')
     print('GUI preflight: switching to Device tab',flush=True)
     # Exactly one click; never retry a click after a transport failure.
+    if before_action is not None: before_action()
     client.tool('click',at=point)
     deadline=time.monotonic()+timeout
     while time.monotonic()<deadline:
+        if before_action is not None and before_recovery is not None: before_recovery()
         current=client.desktop(); main,children=layout(current)
         if main['id']!=main_id or not main['focused'] or children:
             raise GUIBlocked('Bambu Studio focus or dialogs changed during Device navigation')

@@ -55,7 +55,7 @@ Do not share the access code or serial publicly. LAN-only mode is not required o
 
 If automatic verification fails, check the IP and serial and verify that the installed AMS-Touch version contains current public Bambu CA certificates. The advanced certificate instructions and [verified host helper](scripts/prepare-mqtt-certificate.sh) remain available for special cases. They require independent trust; never accept a certificate merely because the printer presents it.
 
-Save and apply. Check that printer status and AMS humidity/temperature populate. If MQTT cannot connect, review the specific diagnostic and adjust the settings. An enabled automatic startup read waits for a current, verified idle report and an available Studio desktop; it will not run if a catalog has not been created.
+Save and apply. Check that printer status and AMS humidity/temperature populate. If MQTT cannot connect, review the specific diagnostic and adjust the settings. An enabled automatic startup read waits for a current, verified idle report and the ready Studio Device/AMS controls; it retries preflight within the startup window only before any GUI interaction has been attempted. It will not run if a catalog has not been created, and an interrupted slot read is not replayed.
 
 ## 5. Normal boot
 
