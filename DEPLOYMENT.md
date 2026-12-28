@@ -105,7 +105,7 @@ Startup Read AMS is enabled by default, including when the variable is omitted
 on upgrades. Reserve Bambu Studio for AMS-Touch at startup, or set
 `AMS_AUTO_READ_ON_START=false` in env.local before recreating the service.
 Automatic reads require a valid existing catalog plus verified MQTT configured
-as in MQTT-TELEMETRY.md. An existing explicit false setting stays disabled.
+as in MQTT-TELEMETRY.md. An existing explicit false setting stays disabled. The initial status query defaults to the startup-read setting; it sends at most one read-only snapshot request after verified MQTT subscription. To preserve strictly passive MQTT, set `AMS_MQTT_REQUEST_STATUS_ON_START=false`.
 
 - Restart only AMS-Touch while the printer and AMS are idle; observe the
   full-page startup screen with a waiting message, followed by four-slot read progress. No clicks are
@@ -129,7 +129,7 @@ as in MQTT-TELEMETRY.md. An existing explicit false setting stays disabled.
 First test with MQTT disabled; only then configure and validate one printer
 according to [MQTT-TELEMETRY.md](MQTT-TELEMETRY.md). The feature requires no
 extra container or broker, does not modify printer settings and does not
-publish MQTT commands. Validate automatic idle eligibility and manual inline fallback. Keep credentials private.
+publish MQTT control or filament-setting commands. The optional initial status query must only request a report; it never bypasses verification or repeats automatically. Validate automatic idle eligibility and manual inline fallback. Keep credentials private.
 
 ## Unraid dependency validation (issue #19)
 

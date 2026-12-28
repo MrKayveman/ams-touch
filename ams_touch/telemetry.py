@@ -1,4 +1,4 @@
-"""Optional passive LAN MQTT telemetry; never publishes printer commands."""
+"""Optional LAN MQTT telemetry with one read-only startup status request."""
 import ipaddress
 import json
 import math
@@ -25,6 +25,7 @@ class Config:
     stale_seconds: int = 300
     check_hostname: bool = True
     legacy_cert: bool = False
+    request_status_on_start: bool = False
 
     @classmethod
     def from_env(cls, env=None):
@@ -65,7 +66,14 @@ class Config:
         stale = int(env.get('AMS_MQTT_STALE_SECONDS', '300'))
         if not 30 <= stale <= 3600:
             raise ValueError('Invalid telemetry expiry')
-        return cls(str(host), serial, code, ca, verify == 'true', stale, hostname == 'true', legacy == 'true')
+        # Default to a single snapshot request when automatic startup reading is enabled.
+        # Explicit false preserves strictly passive MQTT, even with automatic reads.
+        default_request = 'true' if env.get('AMS_AUTO_READ_ON_START', 'true').strip().lower() == 'true' else 'false'
+        request = env.get('AMS_MQTT_REQUEST_STATUS_ON_START', default_request).strip().lower()
+        if request not in ('true', 'false'):
+            raise ValueError('Invalid MQTT startup status request setting')
+        return cls(str(host), serial, code, ca, verify == 'true', stale, hostname == 'true',
+                   legacy == 'true', request == 'true')
 
 
 def temperature_unit_from_env(env=None):
@@ -132,6 +140,7 @@ class Telemetry:
         self.last_read_at = None
         self.field_read_at = {}
         self.client = None
+        self._status_request_attempted = False
         self.printer = PrinterStatus()
         self.slot_report = SlotReport()
 
@@ -249,7 +258,36 @@ class Telemetry:
             self.transition('subscription_rejected')
 
     def _on_subscribe(self, client, userdata, mid, reasons, properties):
-        self.transition('listening' if len(reasons) == 1 and not reasons[0].is_failure else 'subscription_rejected')
+        if len(reasons) != 1 or reasons[0].is_failure:
+            self.transition('subscription_rejected')
+            return
+        self.transition('listening')
+        self._request_initial_status(client)
+
+    def _request_initial_status(self, client):
+        """Exactly one best-effort status query per process, only after SUBACK.
+
+        No control/setting commands, retries, retained publishes, or idle inference
+        from the request itself. The normal fresh-report admission rules still apply.
+        """
+        with self.lock:
+            if (not self.config or not self.config.verify or
+                    not self.config.request_status_on_start or
+                    self.state != 'listening' or self._status_request_attempted):
+                return
+            self._status_request_attempted = True
+        try:
+            # Fixed P1-series status query; never accept a caller-supplied topic or payload.
+            result = client.publish(f'device/{self.config.serial}/request',
+                                    json.dumps({'pushing': {'sequence_id': '0', 'command': 'pushall'}}),
+                                    qos=0, retain=False)
+            if result.rc == 0:
+                print('MQTT telemetry: initial status snapshot requested; awaiting report.', flush=True)
+            else:
+                print('MQTT telemetry: initial status request unavailable; waiting for passive reports.', flush=True)
+        except Exception:
+            # Do not log remote details or interrupt the passive subscription.
+            print('MQTT telemetry: initial status request failed; waiting for passive reports.', flush=True)
 
     def _on_disconnect(self, client, userdata, flags, reason, properties):
         self.transition('disconnected')
@@ -269,7 +307,10 @@ def start_from_env():
         telemetry = Telemetry(Config.from_env())
         telemetry.start()
         if telemetry.config:
-            print('MQTT telemetry: passive report subscription enabled.', flush=True)
+            if telemetry.config.verify and telemetry.config.request_status_on_start:
+                print('MQTT telemetry: report subscription with one startup status request enabled.', flush=True)
+            else:
+                print('MQTT telemetry: passive report subscription enabled.', flush=True)
         return telemetry
     except Exception as exc:
         # Fixed categories only, never include exception text or credentials.
