@@ -96,7 +96,7 @@ cp config.example env.local
 chmod 600 env.local
 ```
 
-On an Unraid root shell, omit `sudo`. Edit `env.local` with your own host address and credentials. The WebUI credentials are separate from Bambu Studio's credentials. Use a unique WebUI password of at least 12 characters. `AMS_BIND_IP` should be a trusted LAN interface address, or leave it as `127.0.0.1` for a local HTTPS reverse proxy.
+On an Unraid root shell, omit `sudo`. Edit `env.local` with your own host address and credentials. Use the `CUSTOM_USER` and `PASSWORD` values from the **LinuxServer Bambu Studio container's WebUI** for `PELORUS_USERNAME` and `PELORUS_PASSWORD`. These authenticate access to the container's browser-based desktop and Pelorus API, **not your Bambu Lab cloud account**. Your Bambu Lab sign-in happens inside Bambu Studio itself and is never entered into AMS-Touch. `AMS_WEB_USER` and `AMS_WEB_PASSWORD` are a separate login for AMS-Touch; use a unique password of at least 12 characters. `AMS_BIND_IP` should be a trusted LAN interface address, or leave it as `127.0.0.1` for a local HTTPS reverse proxy.
 
 **Choose your preferred temperature units during initial setup.** In `env.local`, explicitly review and set:
 
