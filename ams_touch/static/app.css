@@ -215,3 +215,26 @@ body.layout-compact{height:100vh;min-height:0;display:flex;flex-direction:column
 
 .settingsLink{color:#73e0b9;font-weight:600;text-decoration:underline;text-underline-offset:3px}
 .settingsLink:hover{color:#fff}
+
+/* Separate settings navigation from the display preferences. Flex wrapping
+   also works in Lite mode on older touchscreen browsers. */
+#appHeader{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between}
+#appHeader .identity{flex:none}
+#appHeader .modeControl{display:flex;align-items:center;justify-content:flex-end;flex:1 1 0;min-width:0;flex-wrap:wrap;margin:0;white-space:normal}
+#appHeader .modeGroup{display:flex;flex:none;align-items:center;margin:3px 0 3px 12px;white-space:nowrap}
+#appHeader .modeGroup label{margin:0 6px 0 0}
+#appHeader .headerSettings{display:inline-flex;flex:none;align-items:center;justify-content:center;min-height:44px;min-width:44px;margin-left:14px;padding:8px 12px;border:1px solid #405560;border-radius:8px;background:#172832;color:#e8eef2;text-decoration:none;font-size:14px;font-weight:600;white-space:nowrap}
+#appHeader .headerSettings svg{flex:none;margin-right:7px;color:#83eac5}
+#appHeader .headerSettings:hover,#appHeader .headerSettings:focus{border-color:#73e0b9;color:#fff;background:#203b3b}
+#appHeader .headerSettings:focus{outline:2px solid #73e0b9;outline-offset:2px}
+@media(max-width:650px){
+ #appHeader .identity{flex:1 1 auto;order:0}
+ #appHeader .headerSettings{order:1;margin-left:auto}
+ #appHeader .modeControl{order:2;flex:0 0 100%;justify-content:flex-start;margin-top:6px}
+ #appHeader .modeGroup{margin:3px 12px 3px 0}
+}
+@media(max-width:420px){
+ #appHeader{padding:10px 12px}
+ #appHeader .brand{font-size:21px;letter-spacing:1.5px}
+ #appHeader .headerSettings{padding:8px 10px}
+}

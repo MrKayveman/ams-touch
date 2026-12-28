@@ -8,6 +8,7 @@
 - Simplify the Unraid template to four required install fields; configure Studio, preferences and optional MQTT through authenticated WebUI Settings with private persistence and safe application reload. Automatically authenticate printer certificates using the pinned official Bambu CA, verify the serial and save a fingerprint-specific local pin; retain the helper for advanced fallback.
 - Open the dashboard during a prolonged startup wait without canceling the read. Independent native Auto Start toggles support normal boot without a follower script.
 - Show verification/reconnection progress after saving WebUI Settings, automatically return to the dashboard once the reloaded application is reachable, and leave validation errors actionable without replaying a save.
+- Keep Settings separate from display preferences with an accessible, touch-sized gear button at the right of the dashboard header.
 
 ## 0.1.8 — container distribution and fast GUI defaults
 
