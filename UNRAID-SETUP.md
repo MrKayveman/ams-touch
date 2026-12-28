@@ -92,7 +92,15 @@ MQTT is passive and read-only. It supplies temperature, humidity, printer status
 
 ### Get and verify a printer certificate
 
-Follow the [tested certificate process](MQTT-TELEMETRY.md#tested-secure-setup-using-bambu-studios-installed-ca). For the tested original P1S it uses Bambu Studio's installed printer CA to verify the printer's certificate against the known serial, then extracts and verifies that individual leaf certificate. Do not proceed if verification fails. The print server's Pelorus certificate and the printer's MQTT certificate are separate; do not use one in place of the other.
+Use the [host-side certificate helper](MQTT-TELEMETRY.md#automated-certificate-setup-on-the-docker-host) from the Unraid terminal. It copies the trusted local Bambu Studio CA, verifies the printer's serial and certificate, and saves the individual leaf in your dedicated appdata directory. It reports the certificate path and which compatibility options are needed. No Docker socket inside AMS-Touch, access code, or unverified trust-on-first-use is required. Replace the printer address, exact serial, appdata directory and Studio container name with your own values:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/MrKayveman/ams-touch/main/scripts/prepare-mqtt-certificate.sh -o /tmp/prepare-mqtt-certificate.sh
+# Review the helper before running it.
+bash /tmp/prepare-mqtt-certificate.sh bambustudio 192.168.1.100 YOURPRINTERSERIAL /mnt/user/appdata/ams-touch
+```
+
+Do not proceed if verification fails. The helper will not overwrite a different existing certificate; review any certificate/firmware change before replacing it. The [manual certificate process](MQTT-TELEMETRY.md#tested-secure-setup-using-bambu-studios-installed-ca) is still available. Pelorus TLS and printer MQTT TLS are independent; do not mix their certificates.
 
 Once you have independently verified the printer leaf certificate, make it readable to UID 10001 and add a mapping in the container editor using **Add another Path, Port, Variable, Label or Device**:
 

@@ -113,6 +113,19 @@ certificate does not match the IP address, AMS_MQTT_TLS_CHECK_HOSTNAME=false
 is an explicit exception; chain validation remains enabled, but names are no
 longer checked. Do not use a general-purpose CA bundle with that exception.
 
+#### Automated certificate setup on the Docker host
+
+The recommended first-time path for Unraid/Linux Docker is the host-side [prepare-mqtt-certificate.sh](scripts/prepare-mqtt-certificate.sh) helper. It requires Bash, Docker CLI, GNU timeout/coreutils, and OpenSSL 3.x on the host. Download the script, review it, and supply the trusted Bambu Studio container name, the printer's private IPv4 address and exact serial (from its own device settings), and the existing dedicated AMS-Touch appdata directory:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/MrKayveman/ams-touch/main/scripts/prepare-mqtt-certificate.sh -o /tmp/prepare-mqtt-certificate.sh
+bash /tmp/prepare-mqtt-certificate.sh bambustudio 192.168.1.100 YOURPRINTERSERIAL /mnt/user/appdata/ams-touch
+```
+
+A different installed CA path can be supplied as the optional fifth argument. The helper verifies the TLS handshake and independently validates the extracted leaf using only the installed Bambu Studio printer CA and the supplied serial. It detects if the verified leaf does not match the printer's IP or needs relaxed legacy X.509 extension checks, then prints the exact read-only mount and recommended environment variables. It refuses untrusted certificates, failed connections, public IPs, symlink destinations and silent certificate rotation. It does not require the MQTT access code, change printer settings, mount the Docker socket, change Docker configuration or restart a container. Keep verification enabled. If it fails, investigate the printer identity, network, installed CA or firmware rather than disabling verification. An existing different certificate must be reviewed and backed up before deliberately replacing it.
+
+Apply the reported read-only Path mapping (`printer-leaf.pem` on the host to `/certs/printer-ca.pem` inside the container) and matching MQTT TLS variables. Compatibility suggestions come from local OpenSSL checks; verify actual live MQTT after recreating AMS-Touch. The following manual steps remain available for troubleshooting.
+
 #### Tested secure setup using Bambu Studio's installed CA
 
 For the original P1S/AMS tested with Python 3.13, the printer certificate's
