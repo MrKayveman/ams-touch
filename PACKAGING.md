@@ -4,6 +4,8 @@
 Studio Linux container with Pelorus. Native Windows Bambu Studio is not
 supported. This is not a standalone slicer or printer control daemon.
 
+For a first-time Unraid installation, see the [field-by-field setup and defaults guide](UNRAID-SETUP.md) before opening the template.
+
 ## Build and publish
 
 The container defaults to the web server (`serve`) on container port 8080,
