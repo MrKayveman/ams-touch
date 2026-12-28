@@ -72,7 +72,7 @@ These settings preserve the existing exact verification and idle safeguards. See
 
 ## 4. Optional MQTT: defaults vs. the tested original P1S setup
 
-MQTT is passive and read-only. It supplies temperature, humidity, printer status and verified idle evidence for the optional startup read. It is not required for manual filament management, and the printer can stay in cloud mode on compatible firmware.
+MQTT monitoring is read-only. With verified TLS and automatic startup read enabled, it requests one initial status snapshot, then continues passively. It supplies temperature, humidity, printer status and verified idle evidence for the optional startup read. It is not required for manual filament management, and the printer can stay in cloud mode on compatible firmware.
 
 **Do not simply copy every value from the compatibility column.** Start with the secure defaults; configure the printer's actual local identifiers and establish certificate trust. The right-hand column describes the original P1S whose certificate was verified against its serial, but did not match the IP address and required legacy X.509 compatibility.
 
@@ -106,7 +106,7 @@ Once you have independently verified the printer leaf certificate, make it reada
 
 Set **MQTT printer trusted certificate** to `/certs/printer-ca.pem`. The variable contains the container path; the mapping makes the actual file accessible. If using a private access-code file, add a separate read-only path mapping and ensure the application UID can read it.
 
-Apply the configuration. MQTT reports may take time to arrive; the telemetry display initially says Waiting. Once live **verified idle** status is present, and your catalog has been refreshed, enable **Automatic startup read** and Apply again. On subsequent startups, the application waits up to ten minutes for verified idle evidence and reads the slots once. If the printer is active, telemetry is stale or unavailable, or the read fails, the saved snapshot remains unverified until an authorized read succeeds. This behavior is deliberate.
+Apply the configuration. MQTT reports may take time to arrive; the telemetry display initially says Waiting. Once live **verified idle** status is present, and your catalog has been refreshed, enable **Automatic startup read** and Apply again. On subsequent startups, the application sends one read-only status request after the verified MQTT subscription and waits up to ten minutes for fresh idle evidence before reading the slots once. To keep MQTT strictly passive even with startup read enabled, add the optional variable `AMS_MQTT_REQUEST_STATUS_ON_START=false`. If the printer is active, telemetry is stale or unavailable, or the read fails, the saved snapshot remains unverified until an authorized read succeeds. This behavior is deliberate.
 
 MQTT fast Read AMS and post-commit MQTT verification are additional opt-in features that require separate validated preset mounts and exact readback matching. They are not required for humidity/temperature or automatic startup reading.
 
