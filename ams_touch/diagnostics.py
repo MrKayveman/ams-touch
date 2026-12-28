@@ -18,6 +18,7 @@ MESSAGES = {
     'data_unwritable': 'Appdata is not writable by AMS-Touch. Mount a dedicated host directory read/write at /data, owned by UID:GID 10001:10001 (mode 0700). Prepare the directory on the host; do not recursively change existing data.',
     'data_storage': 'Appdata write failed. Check /data mount, permissions and available disk space before retrying.',
     'pelorus_tls': 'Bambu Studio HTTPS certificate verification failed. Configure trusted Pelorus CA and matching URL, or explicitly disable Pelorus TLS verification only on a trusted isolated LAN. This is separate from printer MQTT TLS.',
+    'pelorus_tls_handshake': 'Bambu Studio HTTPS handshake did not complete. Wait for its HTTPS/Pelorus service to start, or check the mapped HTTPS port and network if this persists. TLS verification settings have not changed.',
     'pelorus_authentication': 'Bambu Studio rejected the WebUI credentials. Use the LinuxServer Bambu Studio CONTAINER CUSTOM_USER and PASSWORD, not the Bambu Lab account credentials.',
     'pelorus_configuration': 'Pelorus configuration invalid. Check the Bambu Studio container HTTPS URL ending in /api/pelorus, its WebUI credentials, and optional trusted Pelorus CA file.',
     'pelorus_connection': 'Cannot reach the Bambu Studio Pelorus API. Confirm Studio is running, Pelorus is enabled, and its mapped HTTPS address and /api/pelorus path are correct.',
