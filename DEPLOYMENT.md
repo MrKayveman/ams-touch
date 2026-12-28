@@ -7,6 +7,10 @@ unchanged. Automatic scheduler installation is opt-in; regular Docker hosts
 retain the existing manual scheduling workflow. See [FOLLOWER.md](FOLLOWER.md).
 The release image is `ams-touch:0.1.7`; no registry image is required.
 
+## Supported deployment platform
+
+The supported, live-tested deployment is an x86-64 Unraid (Linux) Docker host running AMS-Touch alongside the LinuxServer Bambu Studio container with Pelorus. The automation expects Linux AT-SPI accessibility, the validated virtual desktop and Linux-specific color chooser. Native Windows Bambu Studio is not supported, including when the AMS-Touch backend runs in Docker. Other Linux Docker hosts may work with the same container stack but are not yet validated; Docker Desktop/WSL2 Linux-container deployments on Windows are also untested and unsupported. The web browser client does not need to run Linux. See [Compatibility in the README](README.md#compatibility) for hardware and UI limitations.
+
 ## Existing installations: back up and upgrade
 
 1. Ensure the printer is idle and AMS-Touch has no running read, refresh or
