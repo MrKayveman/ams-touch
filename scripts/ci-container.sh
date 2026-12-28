@@ -35,6 +35,8 @@ assert ET.parse("packaging/unraid/ca_profile.xml").getroot().findtext("Profile")
 ET.parse("packaging/unraid/icon.svg")
 PY
 
+"${PYTHON:-python3}" -m unittest discover -s tests -p 'test_prepare_mqtt_certificate.py'
+
 docker build --platform linux/amd64 \
   --label "org.opencontainers.image.version=$VERSION" \
   --label "org.opencontainers.image.revision=$REVISION" \
