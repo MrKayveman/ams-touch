@@ -8,9 +8,11 @@ AMS_DATA_DIR=./data
 # Persist any custom COMPOSE_PROJECT_NAME here; do not rely on shell exports.
 AMS_RESTART_MODE=explicit
 AMS_RESTART_POLICY=unless-stopped
+# LinuxServer Bambu Studio container WebUI login (CUSTOM_USER and PASSWORD),
+# NOT the Bambu Lab cloud account email/password used inside Bambu Studio.
 PELORUS_URL=https://YOUR_BAMBU_STUDIO_HOST:3001/api/pelorus
-PELORUS_USERNAME=your-bambu-webui-user
-PELORUS_PASSWORD=replace-with-your-private-password
+PELORUS_USERNAME=your-bambu-container-webui-user
+PELORUS_PASSWORD=replace-with-your-bambu-container-webui-password
 # Local self-signed HTTPS certificates: enable verification when a trusted CA is available.
 PELORUS_TLS_VERIFY=false
 # PELORUS_CA_FILE=/certs/pelorus-ca.pem
