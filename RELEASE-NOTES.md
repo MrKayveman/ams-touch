@@ -16,4 +16,8 @@ Read [Unraid setup](UNRAID-SETUP.md) and [MQTT telemetry](MQTT-TELEMETRY.md). Th
 
 Existing template installations retain saved environment values and mappings. Refresh the template or adjust them manually for the simplified defaults, and back up appdata before updating. No automatic permission changes are made, and the certificate helper never overwrites a different existing certificate.
 
+## Known issues and workarounds
+
+- **AMS profiles or colors revert after successful readback:** Similar rollback has been reported in Bambu Studio independent of AMS-Touch ([upstream issue #13830](https://github.com/bambulab/BambuStudio/issues/13830)). Restarting the Bambu Studio container while the printer is idle may restore normal synchronization. Verify a manual Studio edit persists, then read AMS again before editing or printing. See the [troubleshooting workaround](README.md#known-upstream-issue-ams-filament-settings-revert-after-a-successful-assignment) and [AMS-Touch #34](https://github.com/MrKayveman/ams-touch/issues/34). The underlying cause is not confirmed; no assignment timing changes or automatic retries are introduced.
+
 Community Applications submission remains pending; the pre-release candidate requires full CI and live fresh-install/restart/assignment validation before stable publishing.
