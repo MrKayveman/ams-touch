@@ -227,6 +227,20 @@ Enable the local, read-only MQTT subscriber if you want actual AMS relative humi
 docker compose --env-file env.local logs --tail 100 ams-touch
 ```
 
+### Known upstream issue: AMS filament settings revert after a successful assignment
+
+**Symptom:** A filament profile or color initially appears correctly in Bambu Studio and AMS-Touch, but the old settings return shortly afterward, even after successful readback. Similar behavior has been reported during manual edits in Bambu Studio itself. Immediate readback verifies the configuration reported at that moment; it does not guarantee that the configuration will persist if it is subsequently overwritten or rejected upstream.
+
+**Suggested workaround:** Restart the Bambu Studio container (not just AMS-Touch). A restart may restore normal synchronization, but it is not a guaranteed permanent fix.
+
+1. Ensure the printer is idle and no AMS-Touch operation is in progress. Stop AMS-Touch temporarily, including any optional automatic follower that would restart it.
+2. Restart the Bambu Studio container in Unraid's Docker tab. Wait for Studio to reconnect to the intended printer and show the AMS on the Device tab.
+3. Manually edit a slot in Bambu Studio using settings that match the physical filament. Wait several minutes and verify that the new settings persist.
+4. Start AMS-Touch again, run **Read AMS** to refresh the displayed slots, and verify that a subsequent assignment also persists before printing.
+5. If native Studio edits still revert, close other Bambu Studio and Bambu Handy sessions and investigate the upstream issue. A printer power cycle while idle may help. Do not automatically repeat assignments or disable verification.
+
+Track this in [AMS-Touch #34](https://github.com/MrKayveman/ams-touch/issues/34). Related reports: [Bambu Studio #13830](https://github.com/bambulab/BambuStudio/issues/13830) and [#13649](https://github.com/bambulab/BambuStudio/issues/13649). These reports describe similar symptoms; the exact root cause is not established. If the workaround fails, report the Bambu Studio, network plug-in, printer and AMS firmware versions and whether a manual edit also reverts with AMS-Touch stopped. Remove credentials and printer identifiers from any shared logs.
+
 ### Catalog refresh fails even though Bambu Studio is on the Device tab
 
 **Symptom:** AMS-Touch reports `Catalog refresh failed. Check Bambu Studio Device tab, close unexpected dialogs and retry.` The printer and AMS are already visible in Bambu Studio, and the AMS-Touch WebUI is running. This generic message can also indicate a connection failure to Pelorus, rather than a problem with the GUI.
