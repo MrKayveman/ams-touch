@@ -4,7 +4,7 @@ A lightweight, touch-first control panel for changing filament profiles and colo
 
 For first-time configuration, a desktop or laptop with a keyboard is recommended. Once setup and the initial catalog refresh are complete, the everyday filament-management dashboard is designed for touchscreen use.
 
-**v0.1.8 — prebuilt container distribution and fast GUI defaults.** [Releases](https://github.com/MrKayveman/ams-touch/releases) · [Release notes](RELEASE-NOTES.md) · [Upgrade and rollback](DEPLOYMENT.md). Unofficial community project; not affiliated with Bambu Lab or LinuxServer.io. Tested on one printer and deployment. Not a replacement for Bambu Studio.
+**v0.2.0 — easier first-run setup and reliable startup.** [Releases](https://github.com/MrKayveman/ams-touch/releases) · [Release notes](RELEASE-NOTES.md) · [Upgrade and rollback](DEPLOYMENT.md). Unofficial community project; not affiliated with Bambu Lab or LinuxServer.io. Tested on one printer and deployment. Not a replacement for Bambu Studio.
 
 ## Why AMS-Touch?
 
@@ -128,7 +128,7 @@ docker compose --env-file env.local up -d --build
 docker compose --env-file env.local logs -f ams-touch
 ```
 
-This builds from source and remains supported. Version 0.1.8 also provides a Linux AMD64 registry image through [GitHub Packages](https://github.com/MrKayveman/ams-touch/pkgs/container/ams-touch); after the release workflow completes, pull `ghcr.io/mrkayveman/ams-touch:0.1.8` and follow [the manual Docker installation and fast-profile compatibility guide](PACKAGING.md). The staged Unraid Community Applications template still requires native installation validation and catalog approval.
+Source builds remain supported. For the prebuilt Linux AMD64 registry image, after the release workflow completes pull `ghcr.io/mrkayveman/ams-touch:0.2.0` or `ghcr.io/mrkayveman/ams-touch:latest` from [GitHub Packages](https://github.com/MrKayveman/ams-touch/pkgs/container/ams-touch). See [Unraid first-time setup](UNRAID-SETUP.md) (recommended for Unraid) or [manual Docker install and compatibility](PACKAGING.md). The four-field native template was tested on the maintainer's Unraid host; Community Applications listing is subject to catalog review. Startup during an active print still requires [physical validation (#38)](https://github.com/MrKayveman/ams-touch/issues/38).
 
 **Container startup and dependency modes (same Docker host).** Set the following in
 `env.local`; the default/migration-safe mode is `explicit`:

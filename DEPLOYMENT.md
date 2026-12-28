@@ -1,6 +1,6 @@
-# AMS-Touch 0.1.8 — deployment and release checklist
+# AMS-Touch 0.2.0 — deployment and release checklist
 
-Version 0.1.8 introduces a prebuilt Linux AMD64 GHCR image and defaults to the maintainer-validated fast GUI profile. Source builds and the optional v0.1.7 host-side Unraid follower manager are retained; no safety checks or printer-control semantics change. See [PACKAGING.md](PACKAGING.md) for the versioned registry install, exact performance defaults, compatibility overrides and the staged Unraid template. The following source-based upgrade path remains supported.
+Version 0.2.0 retains the prebuilt Linux AMD64 GHCR image and fast GUI defaults introduced in v0.1.8, and adds first-run WebUI configuration, verified printer certificate enrollment and bounded startup readiness checks. Source builds and the optional v0.1.7 host-side Unraid follower manager are retained. Native Unraid installations can follow [UNRAID-SETUP.md](UNRAID-SETUP.md) and use the independent Auto Start toggles. See [PACKAGING.md](PACKAGING.md) for the versioned registry install, exact performance defaults, compatibility overrides and the staged Unraid template. The following source-based upgrade path remains supported.
 
 ## Supported deployment platform
 
@@ -18,14 +18,14 @@ The supported, live-tested deployment is an x86-64 Unraid (Linux) Docker host ru
    including env.local and data, to a private location outside that directory.
    If AMS_DATA_DIR is an external path or symlink, back up its actual contents
    separately. Do not share a backup or env.local; they contain secrets.
-3. Obtain the v0.1.8 source ZIP from GitHub
+3. Obtain the v0.2.0 source ZIP from GitHub
    and extract it into a separate staging directory. Copy the project files
    from its extracted root into your existing source directory (GitHub's
    generated archive has a top-level project folder). The source contains no
    env.local, persistent data, TLS keys, private screenshots, build cache, or
    Git metadata. Do not replace env.local with config.example or overwrite
    local Compose adjustments (e.g. custom CA mounts). Update the existing
-   ams-touch image tag to ams-touch:0.1.8 while preserving local Compose overrides.
+   ams-touch image tag to ams-touch:0.2.0 while preserving local Compose overrides.
 4. Validate configuration, build, run the unit tests using the real image
    dependencies, then start the service. Existing port, restart policy and
    volume mappings come from env.local and Compose. For the optional startup
@@ -38,7 +38,7 @@ your usual `-p PROJECT` option on every Compose command if applicable):
     # Disable the existing host follower first, if configured.
     docker compose --env-file env.local stop ams-touch
     umask 077
-    backup="../ams-touch-pre-0.1.8-$(date +%Y%m%d-%H%M%S).tar.gz"
+    backup="../ams-touch-pre-0.2.0-$(date +%Y%m%d-%H%M%S).tar.gz"
     tar -czf "$backup" .
     # Only after the backup succeeds, extract the downloaded source
     # archive into a separate directory and copy its project files.
@@ -48,7 +48,7 @@ your usual `-p PROJECT` option on every Compose command if applicable):
     chmod -R a+rX tests scripts
     docker run --rm --network none --entrypoint python \
       -v "$PWD/tests:/app/tests:ro" -v "$PWD/scripts:/app/scripts:ro" \
-      ams-touch:0.1.8 -m unittest discover -s tests -p 'test_*.py'
+      ams-touch:0.2.0 -m unittest discover -s tests -p 'test_*.py'
     # Continue only if validation passes:
     # For explicit mode only:
     docker compose --env-file env.local up -d
@@ -178,7 +178,7 @@ not run two copies at once. Never blindly resend an uncertain assignment. If rev
 
 ## Release scope and verification
 
-- Version file, Python version, Compose tag and UI badge are aligned to 0.1.8. Existing public screenshots depict prior versions.
+- Version file, Python version, Compose tag and UI badge are aligned to 0.2.0. Existing public screenshots depict prior versions.
 - #14: maintainer verified live RH/temperature on P1S/AMS in cloud mode, including the grade overlay, receipt timestamp and compact tablet sidebar. Unit selection has offline regression coverage. Extended printing/reconnect tests and wider hardware compatibility remain outstanding.
 - #19: prior live-mode graceful host reboot verified on FrankenNAS; boot-only policy and explicit mode have mocked regression coverage. A real boot-only mode reboot has not been performed.
 - #20: 11 isolated Python shell regression checks and 20 PHP fixture checks passed; PHP CLI invocation was separately verified after correcting the entry-point guard. Live Unraid adoption, disable/enable, uninstall/reinstall, repeated installation, CLI and WebUI upstream start/stop, scheduled restart and unchanged unrelated scripts/schedules verified. The installed scheduler persisted across a real host reboot and both containers started. The host reported an unclean shutdown after the busy cache mount failed to unmount; root cause remains undetermined. Clean post-install shutdown remains unverified. No automatic scheduler installer on other hosts.
