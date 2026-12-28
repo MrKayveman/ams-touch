@@ -1,5 +1,16 @@
 FROM python:3.13-slim-bookworm
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+# Distribution defaults: validated Linux X11 GUI profile. Runtime overrides remain supported.
+ENV AMS_DIRECT_SCROLL=true \
+    AMS_FAST_COLOR=true \
+    AMS_FAST_READBACK=true \
+    AMS_ALT_SELECT=true \
+    AMS_ALT_HEX=true \
+    AMS_READBACK_SETTLE_SECONDS=0.5 \
+    AMS_FAST_PROFILE=true \
+    AMS_DIRECT_HEX_ENTRY=true \
+    AMS_PROFILE_READY_POLL=true \
+    AMS_QUICK_TABS=true
 LABEL org.opencontainers.image.title="AMS-Touch" \
       org.opencontainers.image.description="Touch-first filament management companion for Bambu Studio" \
       org.opencontainers.image.source="https://github.com/MrKayveman/ams-touch" \
