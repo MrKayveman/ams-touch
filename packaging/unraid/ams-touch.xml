@@ -2,6 +2,7 @@
 <Container version="2">
   <Name>AMS-Touch</Name>
   <Repository>ghcr.io/mrkayveman/ams-touch:latest</Repository>
+  <TemplateURL>https://raw.githubusercontent.com/MrKayveman/ams-touch/main/packaging/unraid/ams-touch.xml</TemplateURL>
   <Registry>https://github.com/MrKayveman/ams-touch/pkgs/container/ams-touch</Registry>
   <Network>bridge</Network>
   <Shell>sh</Shell>
