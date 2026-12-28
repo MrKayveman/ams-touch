@@ -36,8 +36,8 @@
 - Clone existing filament profiles before implementing creation from scratch; preserve tuning, change name, color and cost, leave original intact, verify synchronization and refresh catalog.
 - RGBA/translucent color editing and rendering.
 - More devices, languages, configurations and accessibility testing.
-- Validate the native Unraid template against the versioned registry image, then submit the app to Community Applications (see [PACKAGING.md](PACKAGING.md)); catalog approval and broader Linux compatibility are not yet established.
+- Submit the validated native Unraid template to Community Applications (see [PACKAGING.md](PACKAGING.md)); catalog approval, stable-image pull on the maintainer host and broader Linux compatibility are separate checks.
 
 ## v0.2.0 — first-run reliability and native Unraid distribution
 - Consolidate verified certificate setup, initial MQTT status snapshot, runtime compatibility, setup diagnostics, simplified template and Studio readiness gating.
-- Validate the combined candidate on the supported P1S/AMS Unraid stack before stable GHCR publication and Community Applications submission.
+- Combined candidate successfully tested on the supported P1S/AMS Unraid stack, including the clean setup, delayed Studio startup and actual NAS reboot. [Physical startup-during-print check (#38)](https://github.com/MrKayveman/ams-touch/issues/38) is deferred; automated gating checks pass.
