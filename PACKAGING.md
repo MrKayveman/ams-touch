@@ -1,6 +1,6 @@
 # Container distribution and Unraid installation
 
-**Registry distribution preview.** The initial registry candidate was validated on the maintainer's x86-64 Unraid host; the native Community Apps template still requires a separate clean installation and catalog review before submission. The supported server stack remains the separate LinuxServer Bambu
+**Registry distribution preview.** The v0.2.0 runtime candidate and simplified native Unraid template were validated on the maintainer's x86-64 Unraid host, including a clean installation and automatic reading after a real reboot. Community Apps review and wider compatibility remain outstanding. The supported server stack remains the separate LinuxServer Bambu
 Studio Linux container with Pelorus. Native Windows Bambu Studio is not
 supported. This is not a standalone slicer or printer control daemon.
 
@@ -41,7 +41,7 @@ not validate the physical printer or Bambu Studio GUI.
 
 ### Fast GUI defaults and compatibility
 
-Version 0.1.8 ships the maintainer-validated fast profile directly in the image, so registry users do not need to opt into ten settings manually. The source Docker build and fresh config.example use the same profile, and the staged Unraid template exposes each setting under Advanced View. Explicit existing environment values still override the image defaults.
+Since v0.1.8 the image ships the maintainer-validated fast profile, so registry users do not need to opt into ten settings manually. The source Docker build and fresh config.example use the same profile. The v0.2.0 four-field native template intentionally omits these implementation switches; advanced compatibility overrides can be added manually if needed. Explicit existing environment values still override the image defaults.
 
 | Setting | Distributed default |
 |---|---|
@@ -63,14 +63,14 @@ These are the settings validated on the maintainer's English X11 P1S/Unraid inst
 Complete the Bambu Studio prerequisites in [README](README.md#install). Create a new dedicated appdata directory, set owner 10001:10001 and mode 0700, and populate a private env.local from config.example (included in the release source archive). For first setup, set AMS_AUTO_READ_ON_START=false and AMS_MQTT_ENABLED=false; configure Pelorus credentials and trust, and unique WebUI credentials. The following example exposes the WebUI only on loopback; for trusted LAN access use your host's explicit LAN IP instead of 127.0.0.1, or use a trusted HTTPS reverse proxy.
 
 ```sh
-# After the v0.1.8 release workflow has successfully published the image:
-docker pull ghcr.io/mrkayveman/ams-touch:0.1.8
+# After the v0.2.0 release workflow has successfully published the image:
+docker pull ghcr.io/mrkayveman/ams-touch:0.2.0
 # From the directory containing your new, privately configured env.local:
 install -d -o 10001 -g 10001 -m 0700 ./data
 docker run -d --name ams-touch --restart unless-stopped \
   --network bridge --cap-drop ALL --security-opt no-new-privileges:true \
   -p 127.0.0.1:8080:8080 -v "$PWD/data:/data" \
-  --env-file env.local ghcr.io/mrkayveman/ams-touch:0.1.8
+  --env-file env.local ghcr.io/mrkayveman/ams-touch:0.2.0
 ```
 
 Use a trusted CA read-only mount if required (see step 4 below); the optional host follower is not included in this manual command. Existing installs: stop the previous instance and suspend its follower, back up configuration/data, and use [DEPLOYMENT.md](DEPLOYMENT.md). The source-based Compose path remains supported. Use a unique container name and port for any isolated comparison, never two active instances against the same GUI. Verify the image before enabling any startup read.
@@ -145,11 +145,11 @@ After recreation, reserve Bambu Studio, confirm idle, and retry Refresh catalog.
 - Candidate `candidate-40de94f29020` (v0.1.7 base) pulled successfully on FrankenNAS on December 28, 2026. The public download, Linux AMD64 architecture, authentication, non-root UID/GID, writable isolated appdata, catalog refresh, saved snapshot persistence, TLS-verified MQTT humidity/temperature and idle status, and gated automatic startup read were verified by the maintainer.
 - The initial unconfigured candidate used slower conservative code defaults. Applying the ten performance settings listed above restored the maintainer's expected fast filament change. The v0.1.8 image bakes in those same settings and must pass CI before being published. Native Unraid template installation, the stable-image pull and wider compatibility testing are separate outstanding checks.
 
+- The final v0.2.0 runtime candidate `candidate-843b9caad1b9` passed 346 Python tests, seven JavaScript tests and the image smoke check. Clean native-template setup, automatic certificate enrollment, fast assignments, delayed Studio startup, and a real NAS reboot were validated by the maintainer. Active-print startup physical validation is tracked in [#38](https://github.com/MrKayveman/ams-touch/issues/38).
+
 ## Community Apps submission
 
-The files in `packaging/unraid/` are **staging** assets, not a submitted app.
-After a real pull of the stable public image and successful clean Unraid
-installation:
+The files in `packaging/unraid/` are the source template assets. Catalog listing requires a separate submission and approval. After publication and a clean native-template validation:
 
 1. Create a dedicated public template repository (recommended name
    `MrKayveman/unraid-templates`) from the official
