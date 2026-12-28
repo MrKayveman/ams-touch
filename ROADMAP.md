@@ -32,4 +32,4 @@
 - Clone existing filament profiles before implementing creation from scratch; preserve tuning, change name, color and cost, leave original intact, verify synchronization and refresh catalog.
 - RGBA/translucent color editing and rendering.
 - More devices, languages, configurations and accessibility testing.
-- Release CI, registry image and Unraid Community Applications distribution.
+- Container CI, GHCR candidate and release publishing, and a staged Unraid Community Apps template are being prepared (see [PACKAGING.md](PACKAGING.md)). Public image pull, clean Unraid install and CA submission/review remain pending.

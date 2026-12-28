@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<CommunityApplications>
+  <Profile>MrKayveman is an Unraid user and systems administrator sharing independent open-source tools inspired by real 3D printing and homelab projects.</Profile>
+  <Icon>https://raw.githubusercontent.com/MrKayveman/ams-touch/main/packaging/unraid/icon.svg</Icon>
+  <WebPage>https://mrkayveman.me/</WebPage>
+  <Forum>https://github.com/MrKayveman/ams-touch/issues</Forum>
+  <DonateLink>https://www.paypal.com/donate/?hosted_button_id=MS4TB9SNYP3G4</DonateLink>
+  <DonateText>Optional support for independent open-source development.</DonateText>
+</CommunityApplications>

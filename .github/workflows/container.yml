@@ -1,0 +1,83 @@
+name: Container build and distribution
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      publish_candidate:
+        description: Publish a commit-specific candidate from main (does not change latest)
+        required: false
+        type: boolean
+        default: false
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: container-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    if: ${{ github.event_name != 'release' && !(github.event_name == 'workflow_dispatch' && inputs.publish_candidate && github.ref == 'refs/heads/main') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Build Linux AMD64 image and run isolated tests
+        run: bash scripts/ci-container.sh ams-touch:ci
+
+  publish:
+    if: ${{ github.repository == 'MrKayveman/ams-touch' && (github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.publish_candidate && github.ref == 'refs/heads/main')) }}
+    concurrency:
+      group: ghcr-${{ github.repository }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Build and validate the exact image to be published
+        run: bash scripts/ci-container.sh ams-touch:ci
+      - name: Publish verified image to GHCR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          PRERELEASE: ${{ github.event.release.prerelease }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          version="$(cat VERSION)"
+          revision="$(git rev-parse HEAD)"
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          if [[ "$GITHUB_EVENT_NAME" == release ]]; then
+            [[ "$RELEASE_TAG" == "v$version" ]] || { echo "Release tag must match VERSION"; exit 1; }
+            tag="$version"
+          else
+            tag="candidate-${revision:0:12}"
+          fi
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          trap 'docker logout ghcr.io >/dev/null' EXIT
+          if docker manifest inspect "$image:$tag" >/dev/null 2>&1; then
+            echo "Refusing to overwrite existing version/candidate tag $image:$tag"
+            exit 1
+          fi
+          docker tag ams-touch:ci "$image:$tag"
+          docker push "$image:$tag"
+          if [[ "$GITHUB_EVENT_NAME" == release && "$PRERELEASE" == false ]]; then
+            current_latest="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)"
+            if [[ "$current_latest" == "$RELEASE_TAG" ]]; then
+              docker tag ams-touch:ci "$image:latest"
+              docker push "$image:latest"
+            fi
+          fi
+          echo "Published $image:$tag to GHCR" >> "$GITHUB_STEP_SUMMARY"
