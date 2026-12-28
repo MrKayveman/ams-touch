@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0 — first-run setup and startup reliability
+
+- Automate verification and preparation of the printer MQTT certificate; choose the known legacy compatibility exception using the actual container TLS runtime and the exact trusted leaf.
+- Diagnose certificate/secret mount, appdata, Pelorus TLS/authentication/connection and MQTT setup problems with sanitized actionable messages.
+- Request one verified initial status snapshot, preserve existing idle and GUI guards, and wait for Bambu Studio desktop readiness before automatic reads.
+- Simplify the Unraid template: retain the fast GUI image defaults, expose a dedicated certificate host-file mapping, and default gated startup read to enabled.
+- Open the dashboard during a prolonged startup wait without canceling the read. Independent native Auto Start toggles support normal boot without a follower script.
+
 ## 0.1.8 — container distribution and fast GUI defaults
 
 - Add tested Linux AMD64 image build, isolated regression/startup checks, OCI metadata, and versioned GHCR publishing. Preserve source installs and explicit command overrides.

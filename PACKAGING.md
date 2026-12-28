@@ -108,7 +108,7 @@ Use a trusted CA read-only mount if required (see step 4 below); the optional ho
    isolated LAN when necessary. The WebUI itself uses HTTP Basic authentication;
    restrict port access to trusted devices, prefer HTTPS, and never expose
    either service or Pelorus directly to the internet.
-5. Leave MQTT and automatic startup read off for initial setup. Confirm the
+5. Leave MQTT off until configured; startup read defaults true but skips without a valid catalog and verified idle MQTT. Confirm the
    WebUI requires authentication, shows the initial setup screen, and can
    persist data at the new path. Stop the production AMS-Touch service
    (disable any live follower first) before testing actual GUI operations.
@@ -117,7 +117,7 @@ Use a trusted CA read-only mount if required (see step 4 below); the optional ho
    filament and verified readback, and state restoration on container restart.
    Check active-print admission without attempting a material write during a
    print. Test optional [MQTT telemetry](MQTT-TELEMETRY.md) separately with
-   verified idle reports and enable startup read only after reserved-GUI
+   verified idle reports and keep startup read enabled only after reserved-GUI
    behavior is established.
 7. Stop/remove the candidate container; preserve candidate data/logs only if
    needed. Re-enable the verified original installation and any existing host
@@ -125,11 +125,11 @@ Use a trusted CA read-only mount if required (see step 4 below); the optional ho
 
 ## Enable MQTT and automatic startup reads in Unraid
 
-Initial native-template installation intentionally leaves **Optional MQTT telemetry** and **Automatic startup read** disabled. The first catalog refresh and Read AMS are supervised manual operations. Restoring a saved snapshot on restart does not by itself verify the current physical AMS or unlock editing.
+Initial native-template installation leaves **Optional MQTT telemetry** disabled until configured; **Automatic startup read** defaults true but cannot run without a valid catalog and verified idle MQTT. Set false if Studio is not reserved at startup. The first catalog refresh and Read AMS are supervised manual operations. Restoring a saved snapshot on restart does not by itself verify the current physical AMS or unlock editing.
 
-After first setup, open **Docker → AMS-Touch → Edit → Show more settings**. Enable optional MQTT telemetry, then enter the printer's own private IPv4 address, exact serial and local LAN access code (or private read-only access-code file). These are separate from the Bambu Studio container WebUI credentials and Bambu Lab cloud login. Leave printer MQTT TLS verification enabled. For a verified dedicated printer certificate, add a read-only Path mapping from the host certificate to `/certs/printer-ca.pem` and set **MQTT printer trusted certificate** to that container path. Keep IP identity checks enabled and legacy certificate compatibility disabled unless the specific verified certificate requires the documented exception. See [MQTT-TELEMETRY.md](MQTT-TELEMETRY.md) for certificate acquisition, trust checks, compatibility options and secret handling. Never share serials, access codes or raw Unraid Apply output.
+After first setup, open **Docker → AMS-Touch → Edit → Show more settings**. Enable optional MQTT telemetry, then enter the printer's own private IPv4 address, exact serial and local LAN access code (or private read-only access-code file). These are separate from the Bambu Studio container WebUI credentials and Bambu Lab cloud login. Leave printer MQTT TLS verification enabled. For a verified dedicated printer certificate, fill **MQTT printer certificate host file** with the verified host file path. The template mounts it read-only at `/certs/printer-ca.pem`; keep **MQTT printer trusted certificate** at that default container path. Keep IP identity checks enabled unless the helper confirms the verified leaf does not match its IP. Leave legacy compatibility on auto; the container probes strict TLS and permits the known exception only for the exact verified leaf. Use the [host-side certificate helper](MQTT-TELEMETRY.md#automated-certificate-setup-on-the-docker-host) to automate certificate acquisition, serial verification and compatibility recommendations. See [MQTT-TELEMETRY.md](MQTT-TELEMETRY.md) for trust checks, compatibility options and secret handling. Never share serials, access codes or raw Unraid Apply output.
 
-After Apply, wait for a fresh verified idle report. With an existing valid catalog and Bambu Studio reserved, set **Automatic startup read** to true and Apply again. On subsequent container starts, AMS-Touch waits for verified idle evidence (up to ten minutes) before its one-time read-only slot refresh. If MQTT is missing, stale, unverified or the printer is active, the saved snapshot remains unverified until a successful authorized read. This is distinct from the optional MQTT fast-read and assignment-verification modes, which remain opt-in and may require read-only preset mounts.
+After Apply, wait for a fresh verified idle report. With an existing valid catalog and Bambu Studio reserved, the default-enabled **Automatic startup read** will be eligible on the next start. On subsequent container starts, AMS-Touch requests one read-only initial status snapshot after its verified MQTT subscription, then waits for fresh idle evidence (up to ten minutes) before its one-time read-only slot refresh. Set `AMS_MQTT_REQUEST_STATUS_ON_START=false` for strictly passive monitoring. If MQTT is missing, stale, unverified or the printer is active, the saved snapshot remains unverified until a successful authorized read. This is distinct from the optional MQTT fast-read and assignment-verification modes, which remain opt-in and may require read-only preset mounts.
 
 ## Troubleshooting: catalog refresh fails on fresh Unraid installation
 

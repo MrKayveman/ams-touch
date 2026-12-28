@@ -30,10 +30,16 @@ config = dict(line.split("=", 1) for line in pathlib.Path("config.example").read
 by_target = {c.get("Target"): c for c in configs}
 for key, value in expected.items():
     assert config.get(key) == value, (key, "config.example mismatch")
-    assert by_target[key].get("Default").split("|")[0] == value and by_target[key].get("Display") == "advanced", (key, "template mismatch")
+    assert key not in by_target, (key, "low-level performance override should not be in the template")
+assert by_target["AMS_AUTO_READ_ON_START"].get("Default").split("|")[0] == "true"
+assert by_target["AMS_MQTT_TLS_LEGACY_CERT"].get("Default").split("|")[0] == "auto"
+assert by_target["AMS_MQTT_CA_FILE"].get("Default") == "/certs/printer-ca.pem"
+assert by_target["/certs/printer-ca.pem"].get("Mode") == "ro" and by_target["/certs/printer-ca.pem"].get("Required") == "false"
 assert ET.parse("packaging/unraid/ca_profile.xml").getroot().findtext("Profile").strip()
 ET.parse("packaging/unraid/icon.svg")
 PY
+
+"${PYTHON:-python3}" -m unittest discover -s tests -p 'test_prepare_mqtt_certificate.py'
 
 docker build --platform linux/amd64 \
   --label "org.opencontainers.image.version=$VERSION" \

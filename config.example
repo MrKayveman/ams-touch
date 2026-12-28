@@ -54,9 +54,11 @@ AMS_PROFILE_READY_POLL=true
 AMS_ADAPTIVE_SCROLL=true
 AMS_DIRECT_SCROLL=true
 
-# Optional passive LAN MQTT telemetry. No broker or Home Assistant required.
-# Disabled by default; never sends printer commands. Verified idle reports can authorize GUI reads.
+# Optional LAN MQTT telemetry. No broker or Home Assistant required.
+# Disabled by default; never sends printer control or filament-setting commands.
 AMS_MQTT_ENABLED=false
+# Initial read-only status request defaults to the automatic startup read setting.
+# AMS_MQTT_REQUEST_STATUS_ON_START=false  # strictly passive even with startup read enabled
 # Optional fast MQTT Read AMS; mount only the selected Studio account filament directory read-only.
 # AMS_MQTT_PRESET_DIR=/presets
 # Optional separate BBL/filament system-preset snapshot mounted read-only.
@@ -74,8 +76,8 @@ AMS_MQTT_TLS_VERIFY=true
 # AMS_MQTT_CA_FILE=/certs/printer-ca.pem
 # For a dedicated printer certificate with no matching IP SAN, see MQTT-TELEMETRY.md:
 # AMS_MQTT_TLS_CHECK_HOSTNAME=false
-# Opt-in for verified older printer certificates lacking strict X.509 extensions:
-# AMS_MQTT_TLS_LEGACY_CERT=true
+# Auto (default with a verified dedicated leaf) probes the actual runtime; false is strict.
+# AMS_MQTT_TLS_LEGACY_CERT=auto
 # Optional explicitly trusted isolated LAN test: AMS_MQTT_TLS_VERIFY=false
 AMS_MQTT_STALE_SECONDS=300
 

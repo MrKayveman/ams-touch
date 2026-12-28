@@ -4,26 +4,34 @@ import http.client
 import os
 import ssl
 import urllib.request
+import urllib.error
+from .diagnostics import SetupError
 from pathlib import Path
 from urllib.parse import urlsplit
 
 class Pelorus:
     def __init__(self):
-        self.base = os.environ['PELORUS_URL'].rstrip('/')
+        self.base = os.environ.get('PELORUS_URL', '').rstrip('/')
         url = urlsplit(self.base)
         if url.scheme != 'https' or not url.hostname or url.username or url.password or url.query or url.fragment:
-            raise ValueError('PELORUS_URL must be an HTTPS API URL without credentials')
-        username = os.environ['PELORUS_USERNAME']
+            raise SetupError('pelorus_configuration')
+        username = os.environ.get('PELORUS_USERNAME', '')
         secret = os.environ.get('PELORUS_PASSWORD_FILE')
-        password = Path(secret).read_text().rstrip('\r\n') if secret else os.environ['PELORUS_PASSWORD']
+        try:
+            password = Path(secret).read_text().rstrip('\r\n') if secret else os.environ.get('PELORUS_PASSWORD', '')
+        except (OSError, UnicodeError):
+            raise SetupError('pelorus_configuration') from None
         if not username or not password:
-            raise ValueError('Pelorus credentials must not be empty')
+            raise SetupError('pelorus_configuration')
         self.auth = base64.b64encode(f'{username}:{password}'.encode()).decode()
         verify = os.environ.get('PELORUS_TLS_VERIFY', 'true').lower()
         if verify not in ('true', 'false'):
-            raise ValueError('PELORUS_TLS_VERIFY must be true or false')
-        self.context = (ssl.create_default_context(cafile=os.environ.get('PELORUS_CA_FILE'))
-                        if verify == 'true' else ssl._create_unverified_context())
+            raise SetupError('pelorus_configuration')
+        try:
+            self.context = (ssl.create_default_context(cafile=os.environ.get('PELORUS_CA_FILE') or None)
+                            if verify == 'true' else ssl._create_unverified_context())
+        except (ssl.SSLError, OSError):
+            raise SetupError('pelorus_tls') from None
         self.keepalive = os.environ.get('AMS_KEEPALIVE', 'false').lower() == 'true'
         self.url = url
         self.connection = None
@@ -46,16 +54,26 @@ class Pelorus:
             if response.will_close:
                 self.close()
             if not 200 <= response.status < 300:
-                raise RuntimeError(f'Pelorus HTTP status {response.status}')
+                raise SetupError('pelorus_authentication' if response.status in (401,403) else 'pelorus_connection')
             return json.loads(body)
         except Exception:
             self.close()
             raise
     def api(self, path, payload=None):
-        if self.keepalive:
-            result = self._persistent_api(path, payload)
-        else:
-            result = self._one_shot_api(path, payload)
+        try:
+            if self.keepalive:
+                result = self._persistent_api(path, payload)
+            else:
+                result = self._one_shot_api(path, payload)
+        except urllib.error.HTTPError as exc:
+            raise SetupError('pelorus_authentication' if exc.code in (401,403) else 'pelorus_connection') from None
+        except (urllib.error.URLError, OSError, http.client.HTTPException) as exc:
+            cause = getattr(exc, 'reason', exc)
+            raise SetupError('pelorus_tls' if isinstance(cause, ssl.SSLError) else 'pelorus_connection') from None
+        except (json.JSONDecodeError, UnicodeError):
+            raise SetupError('pelorus_response') from None
+        if not isinstance(result, dict):
+            raise SetupError('pelorus_response')
         if result.get('failed'):
             raise RuntimeError(result.get('text', 'Pelorus operation failed'))
         return result
