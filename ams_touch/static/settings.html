@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>AMS-Touch Settings</title><link rel="stylesheet" href="/app.css"><link rel="stylesheet" href="/settings.css"></head>
+<body class="settingsPage">
+<header><div class="identity"><div class="brand">AMS<span>·</span>TOUCH</div><div class="subtitle">P1S / AMS</div></div><a class="settingsLink" href="/">Dashboard</a></header>
+<main class="settingsMain">
+<h1>Set up AMS-Touch</h1>
+<p>Connect to the Bambu Studio container first. Printer telemetry is optional.</p>
+<p id="settingsStatus" class="setupDiagnostic" role="status" aria-live="polite">Loading settings…</p>
+<form id="settingsForm" hidden>
+<section class="settingsCard"><h2>Bambu Studio connection</h2>
+<p>Keep the separate LinuxServer Bambu Studio container running with Pelorus enabled, the Bambu Network plug-in installed, and your printer connected. Use its browser-based desktop credentials, <strong>not your Bambu Lab account.</strong></p>
+<label for="studioUrl">Pelorus HTTPS address</label><input id="studioUrl" type="url" required placeholder="https://192.168.1.100:3001/api/pelorus" maxlength="512"><small>Use the NAS or Studio container address, mapped HTTPS port (usually 3001), followed by /api/pelorus.</small>
+<label for="studioUser">Bambu Studio container WebUI username</label><input id="studioUser" required maxlength="256" autocomplete="off"><small>The CUSTOM_USER value in your Bambu Studio container.</small>
+<label for="studioPassword">Bambu Studio container WebUI password</label><input id="studioPassword" type="password" maxlength="1024" autocomplete="new-password"><small id="studioPasswordHint">The PASSWORD value in your Bambu Studio container.</small>
+<label class="check"><input id="studioVerify" type="checkbox" checked> Verify Bambu Studio HTTPS certificate</label><small>Recommended. If Studio uses a self-signed certificate, configure a trusted CA mount or explicitly disable this check only on an isolated, trusted LAN. This is separate from printer MQTT certificate trust.</small>
+</section>
+<section class="settingsCard"><h2>Preferences</h2>
+<label for="temperatureUnit">Temperature units</label><select id="temperatureUnit"><option value="C">Celsius (°C)</option><option value="F">Fahrenheit (°F)</option></select>
+<label class="check"><input id="autoRead" type="checkbox" checked> Automatically read the AMS on startup</label><small>Requires an existing filament catalog and fresh, certificate-verified MQTT idle status. Reserve the Bambu Studio desktop during startup and AMS operations.</small>
+</section>
+<section class="settingsCard"><h2>Optional printer telemetry</h2>
+<label class="check"><input id="mqttEnabled" type="checkbox"> Enable humidity, temperature and printer status</label>
+<p>Skip this section to use manual idle confirmation. LAN-only mode is not required on configurations that already provide compatible local MQTT; consult Bambu Lab's guidance if it is unavailable.</p>
+<div id="mqttFields" hidden>
+<label for="printerHost">Printer IP address</label><input id="printerHost" placeholder="192.168.1.100" maxlength="64" autocomplete="off"><small>On the P1 series printer, open Settings → WLAN and find its IP address. This is the printer's address, not your NAS.</small>
+<label for="printerSerial">Printer serial number</label><input id="printerSerial" maxlength="40" autocomplete="off"><small>On the printer, Settings → Device → Printer. Use the printer serial, not the AMS serial. <a href="https://wiki.bambulab.com/en/general/find-sn" target="_blank" rel="noopener noreferrer">Bambu Lab Wiki: finding your serial number</a>.</small>
+<label for="printerCode">Printer LAN access code</label><input id="printerCode" type="password" maxlength="128" autocomplete="new-password"><small id="printerCodeHint">On the printer's WLAN screen, find its local access code. It is not the Bambu Lab account password. <a href="https://wiki.bambulab.com/en/knowledge-sharing/enable-lan-mode" target="_blank" rel="noopener noreferrer">Bambu Lab Wiki: local network connection settings</a>.</small>
+<p>AMS-Touch automatically verifies your printer using the bundled public Bambu printer CA and your printer serial. The verified printer certificate is saved locally; no certificate preparation, extra mount, or terminal command is normally required.</p>
+<details id="certificateHelp"><summary>Advanced: if automatic certificate verification fails</summary>
+<p id="certificateStatus"></p><p>On the Docker host, run the verified certificate helper. It copies the public CA from the trusted local Bambu Studio installation, verifies the printer's serial and TLS connection, and saves the verified leaf in AMS-Touch's appdata folder. No printer password is needed by this script, and no extra volume mapping is needed.</p>
+<label for="studioContainer">Bambu Studio container name (for the command only)</label><input id="studioContainer" value="bambustudio" maxlength="128" autocomplete="off">
+<label for="hostAppdata">AMS-Touch host appdata path (for the command only)</label><input id="hostAppdata" value="/mnt/user/appdata/ams-touch-unraid" maxlength="512" autocomplete="off">
+<pre id="helperCommand" tabindex="0">Enter the printer IP and serial above to generate the command.</pre>
+<p>Read the helper's result. If it reports success, refresh the certificate status below. Never accept a printer's unverified certificate.</p><button id="checkCertificate" type="button" class="secondary">Check certificate file</button>
+<label class="check"><input id="verifiedLeaf" type="checkbox"> I prepared this printer's certificate with the verified helper (or independently verified the exact printer leaf).</label>
+<small>Leave unchecked for automatic verification. Printer TLS verification remains enabled and known legacy certificate compatibility is selected automatically.</small></details>
+</div>
+</section>
+<div class="settingsActions"><button id="saveSettings" type="submit">Save and apply settings</button><a class="settingsLink" href="/">Cancel</a></div><p class="note">Settings are stored in your private appdata directory. The application reloads its local connection after saving. No Docker socket is needed. Keep the WebUI on a trusted LAN or behind a trusted HTTPS reverse proxy; never expose it to the internet.</p>
+</form>
+</main><script src="/settings.js"></script></body></html>

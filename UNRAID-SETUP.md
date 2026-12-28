@@ -1,138 +1,76 @@
-# AMS-Touch on Unraid — first-time setup and defaults
+# AMS-Touch on Unraid — first-time setup
 
-AMS-Touch is a community preview for a separate LinuxServer Bambu Studio Linux container with Pelorus, a Bambu Lab P1S and one original four-slot AMS. Native Windows Bambu Studio is unsupported. Keep both containers on a trusted local network; never expose the AMS-Touch HTTP interface or Pelorus directly to the internet.
+AMS-Touch is a community preview for a separate LinuxServer Bambu Studio Linux container with Pelorus, a Bambu Lab P1S and one original four-slot AMS. Native Windows Bambu Studio is unsupported. Keep the application on a trusted local network; never expose its HTTP interface or Pelorus directly to the internet. A trusted HTTPS reverse proxy is recommended.
 
-## 1. Before opening the Docker template
+## 1. Prepare Bambu Studio and appdata
 
-- Configure LinuxServer Bambu Studio with `PELORUS=true`, its own `CUSTOM_USER` and `PASSWORD`, and its mapped HTTPS port (usually 3001). Open its browser-based desktop, install the Bambu Network plug-in, sign in to your Bambu Lab account **inside Bambu Studio**, and verify the intended printer and AMS appear on Device.
-- Reserve Bambu Studio for AMS-Touch during operations. Stop other AMS-Touch instances and disable their optional host follower before installing another.
-- Create a **new, dedicated** appdata directory on the Unraid terminal. Check that it does not already contain an installation or other data. For the default path on a new installation:
+- Configure the [LinuxServer Bambu Studio container](https://docs.linuxserver.io/images/docker-bambustudio/) with Pelorus enabled, its own `CUSTOM_USER` and `PASSWORD`, and mapped HTTPS port (usually 3001). Open its browser-based desktop, install the Bambu Network plug-in, sign in to your Bambu Lab account **inside Studio**, and verify the printer and AMS appear on Device.
+- Reserve the Studio desktop during AMS-Touch operations. Stop other AMS-Touch instances, including any optional host follower, before installing another.
+- Create a **new dedicated** appdata directory. The image runs as non-root UID:GID 10001:10001, so the host directory must be writable. For a fresh default installation, run on Unraid:
 
   ```sh
   install -d -o 10001 -g 10001 -m 0700 /mnt/user/appdata/ams-touch-unraid
   ```
 
-  If that path already exists, back up existing installations and choose a new path for a clean test. Do not change ownership recursively or share it between active containers.
+  If this path already contains an installation, back it up and use a separate directory for a clean test. Do not recursively change existing data ownership or share appdata between active instances.
 
-## 2. Basic settings: fill these in first
+## 2. Install the container
 
-The following are the values presented by the **Unraid Docker template**, not necessarily the fallback defaults for an environment variable when running directly from source. The image is Linux AMD64.
+Use the native Unraid template. Only four settings are required in the Docker editor:
 
-| Field | Template default | What to do |
-|---|---|---|
-| Name | AMS-Touch | Keep unless another container already uses it. |
-| Repository | `ghcr.io/mrkayveman/ams-touch:latest` | Keep for current release; pin a version if you prefer. |
-| Network type | Bridge | Keep. |
-| Privileged | Off | Keep off. Do not add the Docker socket or extra capabilities. |
-| WebUI Port | `8080` | Choose an unused host port; internal port always 8080. Restrict access to the trusted LAN. |
-| Appdata | `/mnt/user/appdata/ams-touch-unraid` | Use the dedicated directory created above; container path `/data`. |
-| WebUI username | `admin` | Choose the username for AMS-Touch itself. |
-| WebUI password | Blank (required) | Create a separate unique password at least 12 characters long. |
-| Bambu Studio Pelorus URL | Blank (required) | Enter the HTTPS URL of the Bambu Studio container, e.g. `https://YOUR_UNRAID_IP:3001/api/pelorus`, using its actual mapped port. |
-| Bambu Studio container WebUI username | Blank (required) | The separate Bambu Studio container's `CUSTOM_USER`, not the Bambu Lab account email. |
-| Bambu Studio container WebUI password | Blank (required) | The separate Bambu Studio container's `PASSWORD`, not the Bambu Lab account password. |
-| Verify Pelorus TLS | `true` | Keep on when the upstream certificate is trusted and hostname matches. LinuxServer normally uses a self-signed certificate; see below if the connection fails. |
-| Temperature units | `C` | Keep Celsius or choose Fahrenheit (`F`). |
-| Pelorus trusted CA file (advanced) | Blank | If using a private CA or separately verified certificate, add a read-only Path for it and enter the container path, e.g. `/certs/pelorus-ca.pem`. |
-
-**Pelorus TLS:** LinuxServer's [Bambu Studio image](https://docs.linuxserver.io/images/docker-bambustudio/) normally presents a self-signed HTTPS certificate. AMS-Touch's template defaults to verifying server identity. Prefer a trusted certificate and matching hostname. If that is not available on your trusted isolated LAN, you may explicitly choose `false` for **Verify Pelorus TLS**: HTTPS remains encrypted but the server is no longer authenticated, making the connection vulnerable to interception or impersonation. Do not use this exception on an untrusted network. This is different from MQTT TLS, which must be verified for automatic idle authorization. See [catalog refresh troubleshooting](PACKAGING.md#troubleshooting-catalog-refresh-fails-on-fresh-unraid-installation).
-
-Apply with MQTT disabled until the certificate and printer details are configured. Automatic startup read defaults to true, but cannot run before a valid catalog and fresh verified idle evidence exist. Set it false if Bambu Studio cannot be reserved at every startup. Open the AMS-Touch WebUI, sign in, reserve Studio, verify the printer is idle, refresh the filament catalog and read the AMS. Use a separate password for each service and never post the Unraid Apply output: it may print secrets in plaintext.
-
-## 3. Advanced settings: what can stay at the default?
-
-Open **Show more settings** in the Unraid container editor. Nothing in this section is required for a basic manual catalog and filament assignment.
-
-| Field | Default | Recommended |
-|---|---|---|
-| Catalog due interval (minutes) | `30` | Keep 30 unless you want a different due reminder; 0 disables reminders. Refresh is manually initiated. |
-| Automatic startup read | `true` | Leave enabled if Studio is reserved at every startup. Reads only with a valid existing catalog and fresh verified idle evidence. Set false otherwise. |
-| Optional MQTT telemetry | `false` | Keep off for initial setup. Enable after configuring the fields and certificate below. |
-
-The native template and application's fallback both default startup reads to true. Existing installations that explicitly set false keep that choice. The source config example also supplies `PELORUS_TLS_VERIFY=false` as a local compatibility choice; the Unraid template retains the secure true default. An automatic startup read is never authorized solely by setting its switch: it still requires fresh verified idle status.
-
-### Performance settings
-
-**No performance switches need to be set in the native editor.** The prebuilt image includes these exact tested defaults; they are intentionally not exposed by the template. Existing saved templates may still include older overrides.
-
-| Image performance setting | Default |
+| Field | Default / instruction |
 |---|---|
-| Native scrolling | `true` |
-| Fast color selection | `true` |
-| Fast verified readback | `true` |
-| Color picker Alt+S | `true` |
-| Color picker Alt+N | `true` |
-| Readback settle (seconds) | `0.5` |
-| Fast profile navigation | `true` |
-| Direct guarded HEX entry | `true` |
-| Profile readiness polling | `true` |
-| Quick tab navigation | `true` |
+| WebUI port | 8080 on an unused trusted-LAN host port |
+| Appdata | `/mnt/user/appdata/ams-touch-unraid` → `/data` |
+| WebUI username | admin (or your choice) |
+| WebUI password | A unique password of 12+ characters |
 
-These settings preserve the existing exact verification and idle safeguards. See [compatibility overrides](PACKAGING.md#fast-gui-defaults-and-compatibility) for troubleshooting a different desktop or Studio version.
+Keep bridge networking and privileged mode off. Do not mount the Docker socket. Click Apply, then open the WebUI and sign in. Never post Unraid Apply output, which may reveal the WebUI password.
 
-## 4. Optional MQTT: defaults vs. the tested original P1S setup
+## 3. Configure AMS-Touch in the WebUI
 
-MQTT monitoring is read-only. With verified TLS and automatic startup read enabled, it requests one initial status snapshot, then continues passively. It supplies temperature, humidity, printer status and verified idle evidence for the optional startup read. It is not required for manual filament management, and the printer can stay in cloud mode on compatible firmware.
+Open **Settings**. Supply the mapped HTTPS Bambu Studio address, e.g. `https://YOUR_NAS_IP:3001/api/pelorus`, and its **container WebUI** username and password, not its Bambu Lab cloud credentials. Select Celsius or Fahrenheit.
 
-**Do not simply copy every value from the compatibility column.** Start with the secure defaults; configure the printer's actual local identifiers and establish certificate trust. The right-hand column describes the original P1S whose certificate was verified against its serial, but did not match the IP address and required legacy X.509 compatibility.
+Keep **Verify Bambu Studio HTTPS certificate** enabled if the certificate is trusted and matches the address. LinuxServer may use a self-signed certificate. Prefer a trusted CA; if necessary on an isolated, trusted LAN, explicitly disable this check. HTTPS remains encrypted but server identity is no longer verified. Never disable printer MQTT TLS verification to solve a Pelorus error. To use a custom trusted Pelorus CA, advanced operators can mount it read-only and supply `PELORUS_CA_FILE` as an environment variable.
 
-| Unraid field | Shipped default | Tested P1S configuration once certificate trust is established |
-|---|---|---|
-| Optional MQTT telemetry | `false` | `true` after configuration |
-| MQTT printer IP address | Blank | Printer's own private IPv4 address, not the NAS address |
-| MQTT printer serial | Blank | Exact serial shown by the printer/device settings |
-| MQTT printer LAN access code | Blank | Local code from the printer's WLAN screen, not the cloud or container password |
-| MQTT access code file (optional) | Blank | Leave blank if entering the code directly. Alternatively enter a container path to a mounted private code file and leave the direct code blank. |
-| Verify printer MQTT TLS | `true` | **true** |
-| MQTT printer trusted certificate | `/certs/printer-ca.pem` | `/certs/printer-ca.pem` after mounting the verified individual leaf certificate |
-| MQTT printer certificate host file | Blank | Full host path to the existing verified `printer-leaf.pem` (read-only file mapping) |
-| MQTT verify printer IP identity | `true` | `false` **only** after independently verifying the printer's serial and using its dedicated certificate when the IP doesn't match the certificate |
-| MQTT legacy certificate compatibility | `auto` | Keep auto: runtime strict TLS is tried first, and only the known missing-extension error with the exact verified leaf permits the legacy exception. |
-| MQTT stale report timeout (seconds) | `300` | Keep 300 (5 minutes) unless troubleshooting field freshness; accepted range 30–3600 |
-| Automatic startup read | `true` | Keep true if Studio is reserved on startup; no read occurs until verified idle and a valid catalog exist. |
+**Save and apply settings** tests the Studio desktop API (no clicks or changes), saves the connection privately in appdata and reloads the application automatically. It does not restart the Docker container. On the dashboard refresh the filament catalog once after confirming the printer is idle and Studio is reserved. Four verified slots should appear.
 
-### Get and verify a printer certificate
+Optional MQTT telemetry and automatic startup reads can be configured before or later. If MQTT is disabled, manual idle confirmation remains available.
 
-Use the [host-side certificate helper](MQTT-TELEMETRY.md#automated-certificate-setup-on-the-docker-host) from the Unraid terminal. It copies the trusted local Bambu Studio CA, verifies the printer's serial and certificate, and saves the individual leaf in your dedicated appdata directory. It reports the certificate path and IP-identity setting; legacy defaults to auto so the container runtime, not host OpenSSL, makes that decision. No Docker socket inside AMS-Touch, access code, or unverified trust-on-first-use is required. Replace the printer address, exact serial, appdata directory and Studio container name with your own values:
+## 4. Optional: printer status, humidity, temperature and startup read
 
-```sh
-curl -fsSL https://raw.githubusercontent.com/MrKayveman/ams-touch/main/scripts/prepare-mqtt-certificate.sh -o /tmp/prepare-mqtt-certificate.sh
-# Review the helper before running it.
-bash /tmp/prepare-mqtt-certificate.sh bambustudio 192.168.1.100 YOURPRINTERSERIAL /mnt/user/appdata/ams-touch-unraid
-```
+In **Settings**, enable optional printer telemetry. Find the following on the physical P1S:
 
-Do not proceed if verification fails. The helper will not overwrite a different existing certificate; review any certificate/firmware change before replacing it. The [manual certificate process](MQTT-TELEMETRY.md#tested-secure-setup-using-bambu-studios-installed-ca) is still available. Pelorus TLS and printer MQTT TLS are independent; do not mix their certificates.
-
-Once the verified leaf exists, fill the new **MQTT printer certificate host file** field with its host path. The template creates the read-only mapping. Leave that field blank until the certificate exists. On older templates without the field, use **Add another Path, Port, Variable, Label or Device**:
-
-| Path field | Value |
+| Value | Where to find it |
 |---|---|
-| Config type | Path |
-| Name | MQTT printer certificate |
-| Container path | `/certs/printer-ca.pem` |
-| Host path | Full path to the verified `printer-leaf.pem` on your Unraid server |
-| Access mode | Read Only |
+| Printer IP address | Settings → WLAN; use the printer's own private IPv4 address |
+| Printer serial | Settings → Device → Printer; [Bambu Lab Wiki: find the serial number](https://wiki.bambulab.com/en/general/find-sn) |
+| LAN access code | Settings → WLAN; [Bambu Lab Wiki: local network settings](https://wiki.bambulab.com/en/knowledge-sharing/enable-lan-mode) |
 
-Keep **MQTT printer trusted certificate** at its default `/certs/printer-ca.pem`; set IP identity according to the helper output, keep TLS verification true and legacy compatibility auto. The variable contains the container path; the mapping makes the actual file accessible. If using a private access-code file, add a separate read-only path mapping and ensure the application UID can read it.
+Do not share the access code or serial publicly. LAN-only mode is not required on configurations that already allow compatible local MQTT. Consult Bambu Lab's documentation if access differs on your firmware.
 
-Apply the configuration. MQTT reports may take time to arrive; the telemetry display initially says Waiting. Once live **verified idle** status is present and your catalog has been refreshed, the default-enabled **Automatic startup read** is eligible on subsequent starts. On subsequent startups, the application sends one read-only status request after the verified MQTT subscription and waits up to ten minutes for fresh idle evidence before reading the slots once. To keep MQTT strictly passive even with startup read enabled, add the optional variable `AMS_MQTT_REQUEST_STATUS_ON_START=false`. If the printer is active, telemetry is stale or unavailable, or the read fails, the saved snapshot remains unverified until an authorized read succeeds. This behavior is deliberate.
+**No terminal certificate preparation is normally required.** Save the printer settings. AMS-Touch uses the pinned public printer trust anchors shipped in the official Bambu Studio project to authenticate the actual printer's TLS chain and entered serial number, then saves its exact leaf certificate privately in appdata. Only the known legacy certificate-extension error may trigger a compatibility retry; certificate chain, validity and serial verification remain required. No printer access code is sent before trust is established, no cloud call is needed, and no Docker socket is mounted. If a printer's certificate changes, explicitly save again to enroll the new manufacturer-verified leaf; background reconnects never silently enroll a different certificate.
 
-MQTT fast Read AMS and post-commit MQTT verification are additional opt-in features that require separate validated preset mounts and exact readback matching. They are not required for humidity/temperature or automatic startup reading.
+If automatic verification fails, check the IP and serial and verify that the installed AMS-Touch version contains current public Bambu CA certificates. The advanced certificate instructions and [verified host helper](scripts/prepare-mqtt-certificate.sh) remain available for special cases. They require independent trust; never accept a certificate merely because the printer presents it.
 
-## 5. Native Unraid boot without a helper script
+Save and apply. Check that printer status and AMS humidity/temperature populate. If MQTT cannot connect, review the specific diagnostic and adjust the settings. An enabled automatic startup read waits for a current, verified idle report and an available Studio desktop; it will not run if a catalog has not been created.
 
-Enable Unraid's normal **Auto Start** toggle for both Bambu Studio and AMS-Touch, and place Bambu Studio first in its container startup order if available. Allow Bambu Studio adequate startup time. The toggles are independent: AMS-Touch does not start, stop or change the boot policy of another container, and needs no Docker socket or host script for normal boot. It waits for both fresh verified idle evidence and a ready Studio desktop before launching one automatic read. A prolonged wait opens the dashboard; the read remains pending for up to ten minutes. The optional host follower remains available only for operators who specifically need policy mirroring.
+## 5. Normal boot
 
-## 6. Final checks
+Enable native Unraid **Auto Start** for both Bambu Studio and AMS-Touch, with Studio first if startup ordering is available. The toggles are independent. AMS-Touch waits for verified idle status and the ready Studio GUI (when needed). No host script or Docker socket is required for normal boot. The optional host follower is retained for operators specifically needing policy mirroring.
 
-1. Verify the AMS-Touch WebUI requires a login and the correct slots/catalog appear after refresh and read.
-2. Confirm safe fast assignment to a slot while the printer is idle and Bambu Studio is reserved.
-3. Restart the container. The catalog and saved snapshot should persist. With startup read disabled the snapshot should be unverified; with verified MQTT configured and a fresh idle report, the enabled startup read should verify the slots.
-4. Confirm live humidity/temperature if MQTT is enabled. If these are still waiting, see [MQTT troubleshooting](MQTT-TELEMETRY.md#troubleshooting-and-validation).
-5. Confirm no other AMS-Touch container or follower is operating against the same Studio instance.
+## 6. Existing installations and advanced options
 
-For migration, rollback, manual Docker installation or template development, see [PACKAGING.md](PACKAGING.md) and [DEPLOYMENT.md](DEPLOYMENT.md). The Community Applications listing is pending submission and approval; manual template testing does not mean the app is already listed.
+Existing environment-only installations continue to work without saving WebUI settings. The settings form reads their non-secret values and accepts a blank password/access code to retain a previously configured secret for the same destination only; it never returns those secrets to the browser. Saving creates `/data/settings.json` (mode 0600) and saved fields take precedence over corresponding Docker environment variables. Legacy secret-file mounts remain supported. Back up appdata privately: this file contains credentials. Reverting to environment-only operation requires stopping the container and moving the saved settings file aside, not deleting the entire appdata directory.
 
-### First-run troubleshooting
+A UI-managed connection uses a separate catalog and unverified slot-snapshot namespace per Studio/printer identity. The first save (including migration from an environment-only install) or a changed connection may require a fresh catalog refresh; existing files and usage history are retained. Once refreshed, the catalog survives application and container restarts.
 
-If the WebUI reports unwritable appdata, stop the container and prepare the dedicated directory with ownership 10001:10001 and mode 0700, then check its read/write /data mapping. Do not reset permissions on other applications. If the MQTT certificate is missing or unreadable, check the host certificate file exists and the read-only printer certificate Path field is filled. The certificate path inside the container is /certs/printer-ca.pem, not a host path. Pelorus TLS/authentication errors refer to the Bambu Studio container, not the printer LAN code.
+The application retains the documented performance defaults from the image and advanced source/CLI configuration via environment variables. See [MQTT telemetry](MQTT-TELEMETRY.md), [packaging](PACKAGING.md), and [config.example](config.example). Catalog refresh reminders default to 30 minutes and never trigger an unattended catalog refresh; power users can override `AMS_CATALOG_REFRESH_MINUTES`.
+
+### Troubleshooting
+
+- **Appdata not writable:** create a dedicated host folder owned by UID:GID 10001:10001 with mode 0700; do not recursively change old installations.
+- **Studio TLS error:** check the mapped HTTPS port, trust and certificate hostname. This is not the printer's certificate.
+- **Studio credentials rejected:** use the LinuxServer container's CUSTOM_USER and PASSWORD, not your Bambu Lab account.
+- **Printer certificate missing:** open Settings and save to perform automatic verification and recreate the trusted pin. The advanced helper can independently verify a leaf in appdata at `/data/printer-leaf.pem` if automatic verification fails.
+- **Printer disconnected:** confirm the printer IP, serial, LAN access code and certificate. The initial verified status query is best effort; missing or stale idle evidence never authorizes automatic reads or writes.

@@ -84,7 +84,7 @@ Example (placeholders, not a real printer):
     AMS_MQTT_STALE_SECONDS=300
     AMS_TEMPERATURE_UNIT=C
 
-For native Unraid installations, the AMS-Touch template exposes the core MQTT settings under **Show more settings**. The [Unraid field-by-field defaults and tested P1S compatibility table](UNRAID-SETUP.md#4-optional-mqtt-defaults-vs-the-tested-original-p1s-setup) distinguishes the secure default values from the optional certificate-specific exceptions. Keep telemetry disabled until the printer IP, serial, LAN access code (or private access-code file), and certificate trust are configured. Certificate paths refer to files inside the AMS-Touch container; add a read-only Path mapping for any host certificate or secret file. The separate **Automatic startup read** option can then be enabled once the catalog exists and verified idle reports have been received. See [native template setup](PACKAGING.md#enable-mqtt-and-automatic-startup-reads-in-unraid).
+For new native Unraid installations, the authenticated AMS-Touch **Settings** page guides you through optional MQTT setup (see [Unraid setup](UNRAID-SETUP.md)). It authenticates the printer using the bundled, pinned official Bambu printer CA and serial number, stores the exact verified leaf in appdata, tests the exact peer and saves private settings. No host certificate helper is required in the ordinary WebUI flow. The environment configuration below remains supported for existing installations and CLI users.
 
 ### Find the local access code on a Bambu Lab P1S
 
@@ -121,7 +121,7 @@ longer checked. Do not use a general-purpose CA bundle with that exception.
 
 #### Automated certificate setup on the Docker host
 
-The recommended first-time path for Unraid/Linux Docker is the host-side [prepare-mqtt-certificate.sh](scripts/prepare-mqtt-certificate.sh) helper. It requires Bash, Docker CLI, GNU timeout/coreutils, and OpenSSL 3.x on the host. Download the script, review it, and supply the trusted Bambu Studio container name, the printer's private IPv4 address and exact serial (from its own device settings), and the existing dedicated AMS-Touch appdata directory:
+For environment-only installs or advanced fallback when automatic WebUI enrollment is unavailable, use the host-side [prepare-mqtt-certificate.sh](scripts/prepare-mqtt-certificate.sh) helper. It requires Bash, Docker CLI, GNU timeout/coreutils, and OpenSSL 3.x on the host. Download the script, review it, and supply the trusted Bambu Studio container name, the printer's private IPv4 address and exact serial (from its own device settings), and the existing dedicated AMS-Touch appdata directory:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/MrKayveman/ams-touch/main/scripts/prepare-mqtt-certificate.sh -o /tmp/prepare-mqtt-certificate.sh

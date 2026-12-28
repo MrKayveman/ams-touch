@@ -3,9 +3,9 @@
 ## What's new
 
 - One-shot, read-only MQTT status snapshot at startup, with the same verified idle, GUI exclusion, exact pending settings and readback safeguards. No MQTT printer-control or filament-setting commands.
-- Verified printer-certificate preparation helper and automatic legacy certificate compatibility for the known missing-extension case, checked using the actual container TLS runtime and exact trusted leaf.
+- Automatic in-app printer certificate enrollment using the pinned official Bambu CA and verified serial; advanced certificate helper fallback and automatic legacy certificate compatibility for the known missing-extension case, checked using the actual container TLS runtime and exact trusted leaf.
 - Specific WebUI and log diagnostics for missing certificate mounts, unreadable secret files, write failures, Pelorus connection/TLS/authentication and MQTT setup errors.
-- Simpler Unraid template with a dedicated optional certificate host-file mapping, gated automatic startup read enabled by default, and tested performance switches built into the image rather than exposed in the editor.
+- Four-field Unraid template, authenticated WebUI setup for Studio and optional MQTT, private appdata settings persistence, automatic local application reload and automatic verified certificate enrollment. Performance defaults remain built into the image.
 - A read-only Bambu Studio desktop readiness check before startup reads. Normal native Unraid boot uses independent Auto Start toggles and does not require a separate host follower script.
 - Startup waiting screen automatically returns to the dashboard after a prolonged wait; background startup read is not canceled.
 

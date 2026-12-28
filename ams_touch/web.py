@@ -23,6 +23,7 @@ from .scheduler import status, refresh_interval
 from .telemetry import Telemetry, start_from_env, temperature_unit_from_env
 from .activity import inspect as inspect_activity
 from . import usage
+from .settings import Settings
 from .timing import timed
 from .preset_lookup import resolve as resolve_presets
 
@@ -52,16 +53,18 @@ def load_snapshot(path):
     return None
 
 class WebState:
-    def __init__(self, data_dir='/data', factory=Pelorus, telemetry=None):
+    def __init__(self, data_dir='/data', factory=Pelorus, telemetry=None, settings=None, settings_env=None):
         self.telemetry=telemetry if telemetry is not None else Telemetry()
-        self.temperature_unit=temperature_unit_from_env()
+        self.temperature_unit=temperature_unit_from_env(settings_env)
+        self.settings=settings; self.settings_env=settings_env; self.settings_pending=False
         self.preset_dir=os.environ.get('AMS_MQTT_PRESET_DIR','')
         self.system_preset_dir=os.environ.get('AMS_MQTT_SYSTEM_PRESET_DIR','')
         self.printer_profile=os.environ.get('AMS_MQTT_PRINTER_PROFILE','')
         self.data=Path(data_dir); self.factory=factory
-        self.catalog=self.data/'filaments.json'; self.overrides=self.data/'colors.json'; self.usage_file=self.data/'filament-usage.json'
+        suffix=settings.catalog_suffix() if settings is not None else ''
+        self.catalog=self.data/('filaments'+suffix+'.json'); self.overrides=self.data/'colors.json'; self.usage_file=self.data/'filament-usage.json'
         self.guard=threading.Lock(); self.slots=[]; self.job={'state':'idle','message':'Read AMS to begin.'}
-        self.slot_cache=self.data/'slots.json'; self.cached=load_snapshot(self.slot_cache)
+        self.slot_cache=self.data/('slots'+suffix+'.json'); self.cached=load_snapshot(self.slot_cache)
         if self.cached: self.job['message']='Saved AMS snapshot is unverified. Confirm printer idle and tap Read AMS to unlock editing.'
         self.token=secrets.token_urlsafe(32)
         self.startup_cancel=threading.Event()
@@ -86,13 +89,25 @@ class WebState:
         return [{'manufacturer':m,'profile':p,**suggest(m,p,overrides=overrides),'usage':history.get((m,p),[])} for m,ps in data.items() for p in ps]
     def reset_usage(self):
         with self.guard:
-            if self.job['state']=='running': raise OperationBusy('An operation is already running')
+            if self.job['state']=='running' or self.settings_pending: raise OperationBusy('An operation is already running or settings are being applied')
             if self.check_data(): raise SetupError(self.data_error)
             with operation_lock(self.data): usage.reset(self.usage_file)
+    def save_settings(self, data):
+        if self.settings is None: raise ValueError('Web setup unavailable')
+        with self.guard:
+            if self.job['state']=='running' or self.settings_pending: raise OperationBusy('Wait for the current operation to finish.')
+            if self.check_data(): raise SetupError(self.data_error)
+            try: self.settings.save(data)
+            except (ValueError,SetupError): raise
+            except Exception: raise ValueError('Could not verify or save setup. Check Bambu Studio and appdata.') from None
+            self.startup_cancel.set()
+            self.settings_pending=True
+            self.slots=[]
+            self.job={'state':'idle','message':'Settings saved. Reloading AMS-Touch…'}
     def snapshot(self):
         with self.guard:
             if self.data_error and time.monotonic()-self.last_data_probe>=15: self.check_data()
-            return {'data_diagnostic':MESSAGES.get(self.data_error),'slots':list(self.slots),'cached_slots':self.cached if not self.slots else None,'job':dict(self.job),'catalog':status(self.catalog),'csrf':self.token,'telemetry':self.telemetry.snapshot(),'temperature_unit':self.temperature_unit,'printer':self.telemetry.printer_snapshot()}
+            return {'settings_required':bool(self.settings and not self.settings.configured()),'data_diagnostic':MESSAGES.get(self.data_error),'slots':list(self.slots),'cached_slots':self.cached if not self.slots else None,'job':dict(self.job),'catalog':status(self.catalog),'csrf':self.token,'telemetry':self.telemetry.snapshot(),'temperature_unit':self.temperature_unit,'printer':self.telemetry.printer_snapshot()}
     def require_available(self, data):
         mode=data.get('idle_mode','manual')
         if mode not in ('manual','auto'):
@@ -105,12 +120,12 @@ class WebState:
 
     def begin_startup_read(self):
         """On by default, one shot per process; never fall back to manual authorization."""
-        enabled=os.environ.get('AMS_AUTO_READ_ON_START','true').strip().lower()
+        enabled=(os.environ if self.settings_env is None else self.settings_env).get('AMS_AUTO_READ_ON_START','true').strip().lower()
         if enabled not in ('true','false'):
             print('Startup AMS read: invalid setting; disabled.',flush=True)
         if enabled!='true': return None
         with self.guard:
-            if self.startup_started or self.startup_cancel.is_set(): return None
+            if self.startup_started or self.startup_cancel.is_set() or (self.settings and not self.settings.configured()): return None
             self.startup_started=True
             if self.check_data():
                 self.job['message']=MESSAGES[self.data_error]
@@ -177,6 +192,8 @@ class WebState:
         action=data.get('action')
         if action not in ('read','refresh','assign'): raise ValueError('Invalid operation')
         with self.guard:
+            if self.settings_pending: raise OperationBusy('Settings are being applied.')
+            if self.settings and not self.settings.configured(): raise SetupError('pelorus_configuration')
             if startup and (self.startup_cancel.is_set() or self.job['state']!='idle'):
                 raise OperationBusy('Startup read superseded by another operation')
             if self.job['state']=='running': raise OperationBusy('A WebUI operation is already running')
@@ -410,21 +427,27 @@ def handler_for(state, username, password):
             try:
                 if self.path=='/api/state': self.send(200,state.snapshot())
                 elif self.path=='/api/catalog': self.send(200,state.profiles())
-                elif self.path in ('/','/app.js','/app.css','/mode.js','/enhanced.css'):
-                    name,kind={'/':('index.html','text/html'),'/app.js':('app.js','application/javascript'),'/app.css':('app.css','text/css'),'/mode.js':('mode.js','application/javascript'),'/enhanced.css':('enhanced.css','text/css')}[self.path]
+                elif self.path=='/api/settings' and state.settings is not None:
+                    self.send(200,{**state.settings.public(),'csrf':state.token,'data_diagnostic':state.snapshot()['data_diagnostic']})
+                elif self.path in ('/','/app.js','/app.css','/mode.js','/enhanced.css','/settings','/settings.js','/settings.css'):
+                    name,kind={'/':('index.html','text/html'),'/app.js':('app.js','application/javascript'),'/app.css':('app.css','text/css'),'/mode.js':('mode.js','application/javascript'),'/enhanced.css':('enhanced.css','text/css'),'/settings':('settings.html','text/html'),'/settings.js':('settings.js','application/javascript'),'/settings.css':('settings.css','text/css')}[self.path]
                     self.send(200,(Path(__file__).parent/'static'/name).read_bytes(),kind+'; charset=utf-8')
                 else: self.send(404,{'error':'Not found'})
             except Exception: self.send(500,{'error':'Unable to read application data'})
         def do_POST(self):
             if not self.auth(): return
-            if self.path not in ('/api/operation','/api/usage/reset'): return self.send(404,{'error':'Not found'})
+            if self.path not in ('/api/operation','/api/usage/reset','/api/settings'): return self.send(404,{'error':'Not found'})
             if not hmac.compare_digest(self.headers.get('X-AMS-CSRF',''),state.token): return self.send(403,{'error':'Missing or expired request token. Reload page.'})
             if self.headers.get('Content-Type','').split(';')[0]!='application/json': return self.send(415,{'error':'JSON required'})
             try:
                 size=int(self.headers.get('Content-Length','0'))
                 if not 0<size<=8192: raise ValueError('Invalid request size')
                 data=json.loads(self.rfile.read(size))
-                if self.path=='/api/usage/reset':
+                if self.path=='/api/settings':
+                    state.save_settings(data)
+                    try: self.send(200,{'saved':True})
+                    finally: threading.Thread(target=self.server.shutdown,daemon=True).start()
+                elif self.path=='/api/usage/reset':
                     if not isinstance(data,dict) or set(data)!={'confirmed'} or data['confirmed'] is not True: raise ValueError('Confirm usage history reset')
                     state.reset_usage(); self.send(200,{'reset':True})
                 else:
@@ -438,13 +461,20 @@ def serve(data_dir):
     refresh_interval() # Validate cadence before accepting requests.
     username=os.environ.get('AMS_WEB_USER','admin'); password=os.environ.get('AMS_WEB_PASSWORD','')
     if not username or ':' in username or len(password)<12: raise ValueError('Set AMS_WEB_USER and AMS_WEB_PASSWORD (12+ characters)')
-    state=WebState(data_dir, telemetry=start_from_env())
-    server=ThreadingHTTPServer(('0.0.0.0',8080),handler_for(state,username,password))
-    print('AMS-Touch LAN test WebUI listening on port 8080; HTTP only, do not expose externally.',flush=True)
-    try:
-        state.begin_startup_read()
-        server.serve_forever()
-    finally:
-        state.startup_cancel.set()
-        state.telemetry.stop()
-        server.server_close()
+    # Rebuild the server and telemetry after an authenticated settings save. The
+    # container keeps running as UID 10001; there is no Docker socket or host script.
+    while True:
+        settings=Settings(data_dir)
+        effective=settings.effective()
+        state=WebState(data_dir, factory=lambda:Pelorus(env=effective),
+                       telemetry=start_from_env(effective), settings=settings, settings_env=effective)
+        server=ThreadingHTTPServer(('0.0.0.0',8080),handler_for(state,username,password))
+        print('AMS-Touch LAN test WebUI listening on port 8080; HTTP only, do not expose externally.',flush=True)
+        try:
+            state.begin_startup_read()
+            server.serve_forever()
+        finally:
+            state.startup_cancel.set()
+            state.telemetry.stop()
+            server.server_close()
+        if not state.settings_pending: break

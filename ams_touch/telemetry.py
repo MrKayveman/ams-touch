@@ -410,9 +410,9 @@ class Telemetry:
             self.transition('disconnected')
 
 
-def start_from_env():
+def start_from_env(env=None):
     try:
-        telemetry = Telemetry(Config.from_env())
+        telemetry = Telemetry(Config.from_env(env))
         telemetry.start()
         if telemetry.config:
             if telemetry.config.verify and telemetry.config.request_status_on_start:

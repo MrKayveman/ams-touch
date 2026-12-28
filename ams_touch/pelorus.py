@@ -10,29 +10,30 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 class Pelorus:
-    def __init__(self):
-        self.base = os.environ.get('PELORUS_URL', '').rstrip('/')
+    def __init__(self, env=None):
+        env = os.environ if env is None else env
+        self.base = env.get('PELORUS_URL', '').rstrip('/')
         url = urlsplit(self.base)
         if url.scheme != 'https' or not url.hostname or url.username or url.password or url.query or url.fragment:
             raise SetupError('pelorus_configuration')
-        username = os.environ.get('PELORUS_USERNAME', '')
-        secret = os.environ.get('PELORUS_PASSWORD_FILE')
+        username = env.get('PELORUS_USERNAME', '')
+        secret = env.get('PELORUS_PASSWORD_FILE')
         try:
-            password = Path(secret).read_text().rstrip('\r\n') if secret else os.environ.get('PELORUS_PASSWORD', '')
+            password = Path(secret).read_text().rstrip('\r\n') if secret else env.get('PELORUS_PASSWORD', '')
         except (OSError, UnicodeError):
             raise SetupError('pelorus_configuration') from None
         if not username or not password:
             raise SetupError('pelorus_configuration')
         self.auth = base64.b64encode(f'{username}:{password}'.encode()).decode()
-        verify = os.environ.get('PELORUS_TLS_VERIFY', 'true').lower()
+        verify = env.get('PELORUS_TLS_VERIFY', 'true').lower()
         if verify not in ('true', 'false'):
             raise SetupError('pelorus_configuration')
         try:
-            self.context = (ssl.create_default_context(cafile=os.environ.get('PELORUS_CA_FILE') or None)
+            self.context = (ssl.create_default_context(cafile=env.get('PELORUS_CA_FILE') or None)
                             if verify == 'true' else ssl._create_unverified_context())
         except (ssl.SSLError, OSError):
             raise SetupError('pelorus_tls') from None
-        self.keepalive = os.environ.get('AMS_KEEPALIVE', 'false').lower() == 'true'
+        self.keepalive = env.get('AMS_KEEPALIVE', 'false').lower() == 'true'
         self.url = url
         self.connection = None
     def close(self):
