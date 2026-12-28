@@ -24,6 +24,10 @@
 - Automate Unraid User Scripts scheduler installation, adoption, enabling/disabling and removal ([#20](https://github.com/MrKayveman/ams-touch/issues/20)); verified live on FrankenNAS, post-install reboot persistence verified; a clean shutdown remains unverified because the host cache mount failed to unmount. Manual scheduling remains supported on other hosts.
 - The prior live-mode reboot test for [#19](https://github.com/MrKayveman/ams-touch/issues/19) passed; boot-only mode has mocked regression coverage.
 
+## v0.1.8 — container registry distribution
+- Linux AMD64 GHCR distribution and image CI; initial public candidate verified on FrankenNAS with clean isolated data, authenticated UI, catalog, verified MQTT and automatic startup read.
+- Default fast GUI profile validated by the maintainer, with configurable compatibility overrides; Community Apps template staged but native template test and catalog submission/review remain pending.
+
 ## Later / ongoing
 - Explore an optional Unraid companion plugin/Community Applications integration that displays the actual follower state in the Docker UI without altering core Unraid files. No native column modification is included in v0.1.7.
 - Implement slot-level edit authorization during printing: maintainer confirmed Bambu Studio permits unused-slot changes, but verify backup slots, complete mapping and reconnect/missed mapping behavior before allowing writes in AMS-Touch.
@@ -32,4 +36,4 @@
 - Clone existing filament profiles before implementing creation from scratch; preserve tuning, change name, color and cost, leave original intact, verify synchronization and refresh catalog.
 - RGBA/translucent color editing and rendering.
 - More devices, languages, configurations and accessibility testing.
-- Container CI, GHCR candidate and release publishing, and a staged Unraid Community Apps template are being prepared (see [PACKAGING.md](PACKAGING.md)). Public image pull, clean Unraid install and CA submission/review remain pending.
+- Validate the native Unraid template against the versioned registry image, then submit the app to Community Applications (see [PACKAGING.md](PACKAGING.md)); catalog approval and broader Linux compatibility are not yet established.

@@ -1,36 +1,19 @@
-# AMS-Touch v0.1.7 — optional Unraid follower management
+# AMS-Touch v0.1.8 — container distribution and fast GUI profile
 
-A host-side maintenance release for [#20](https://github.com/MrKayveman/ams-touch/issues/20). It makes the existing opt-in live dependency mode easier to install, maintain and remove without manually configuring an Unraid User Script.
+This release makes AMS-Touch easier to install on the validated x86-64 Unraid/Linux Docker stack, while retaining the existing Bambu Studio/Pelorus prerequisites and source-based workflow. The project remains a community preview for one P1S with one original four-slot AMS, not a standalone slicer or native Windows automation tool.
 
 ## What's new
 
-- Automatically install a persistent Unraid User Scripts schedule, or adopt a recognized existing legacy follower without duplication.
-- Configurable polling interval (default one minute), status, disable/enable, and uninstall commands.
-- Persistent maintenance marker prevents queued follower jobs from restarting AMS-Touch while disabled.
-- Validate the actual Compose container and restart policy before activation; preserve unrelated User Scripts, refuse ambiguous configuration, and attempt rollback on reported scheduler errors.
-- Existing explicit and boot-only modes are unchanged. Ordinary Docker hosts can still schedule the same host-side reconciliation script manually.
+- Prebuilt public GitHub Container Registry image: `ghcr.io/mrkayveman/ams-touch:0.1.8`; `latest` advances only after the current stable release's checks pass. The package is [here](https://github.com/MrKayveman/ams-touch/pkgs/container/ams-touch).
+- The maintainer's tested fast GUI profile is the default in the Docker image, fresh configuration and staged Unraid template: direct guarded HEX entry, Alt+N/Alt+S shortcuts, quick tabs and native scrolling, exact profile readiness polling and 0.5-second verified-readback settling. Explicit environment overrides still work. No exact pending/readback verification, idle admission, single-commit or GUI lock checks are removed.
+- Container launches the WebUI by default, exposes port 8080, uses non-root UID/GID 10001 and persistent `/data`. No Docker socket or elevated capabilities required. Optional MQTT telemetry/verification and the host-side follower retain their existing opt-in configurations.
+- GitHub Actions builds and tests Linux AMD64 images before publishing. Images include OCI source/version/revision metadata and license/third-party attribution.
+- Staged Unraid Community Applications template and icon, including advanced performance options. **Not yet listed in Community Applications**; native template validation and submission remain outstanding.
 
-## Getting started
+## Installation and migration
 
-On the Docker host, with the printer idle, Bambu Studio reserved, and a configured live-mode Compose service:
+See [PACKAGING.md](PACKAGING.md) for the versioned container install, exact performance defaults, Unraid candidate test and compatibility overrides. [DEPLOYMENT.md](DEPLOYMENT.md) covers backups, source upgrades and rollback. Keep the existing instance stopped while testing the new one; reserve Bambu Studio and operate only while idle. MQTT requires the existing certificate-trust configuration; no new outbound reporting or analytics.
 
-```sh
-sh scripts/manage-follower.sh install bambustudio
-sh scripts/manage-follower.sh status
-```
+## Validation and limitations
 
-Before maintenance:
-
-```sh
-sh scripts/manage-follower.sh disable
-# Perform maintenance.
-sh scripts/manage-follower.sh enable
-```
-
-See [FOLLOWER.md](FOLLOWER.md) for prerequisites, backups, migration, interval selection, manual-stop behavior and rollback. See [DEPLOYMENT.md](DEPLOYMENT.md) for application upgrades. Never expose the Docker socket to the AMS-Touch container.
-
-## Validation
-
-11 mocked Python host-script regression checks and 20 PHP fixture checks passed; real CLI entry-point execution was verified separately. The maintainer verified adoption, fresh install, enable/disable, uninstall/reinstall, repeated install, scheduled restart, CLI and WebUI upstream start/stop and preserved unrelated scripts and schedules on FrankenNAS. In one scheduled restart test AMS-Touch was observed running again within five seconds after the stop completed; polling delay varies with schedule timing. The installed follower survived a real host reboot and AMS-Touch started with Bambu Studio. Unraid reported an unclean shutdown because the cache mount remained busy; investigation is ongoing and a clean post-install shutdown has not yet been verified.
-
-No changes to the touchscreen, MQTT, GUI assignments or printer safety constraints. No automatic installer for other Linux schedulers and no native Unraid Docker-column changes are included.
+The registry candidate was pulled and tested on FrankenNAS on December 28, 2026: authenticated WebUI, non-root writable appdata, catalog refresh, persistence on restart, live humidity and temperature with verified MQTT, and automatic idle-gated read on startup. Applying the fast profile restored the expected quick filament-change behavior on the maintainer's original AMS/P1S. The final 0.1.8 image undergoes the automated release checks again; native Community Apps installation and broader printer/desktop validation remain pending. Disable individual optimizations if GUI incompatibilities occur; never blindly retry an uncertain assignment.

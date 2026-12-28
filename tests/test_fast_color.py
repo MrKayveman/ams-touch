@@ -25,7 +25,7 @@ class FastColor(unittest.TestCase):
         for count,xid in [(8,None),(9,'1; echo bad')]:
             with self.assertRaises(ValueError): batch_tabs(c,7,count,xid)
         c.tool.assert_not_called()
-    @patch.dict('os.environ',{'AMS_FAST_COLOR':'true'})
+    @patch.dict('os.environ',{'AMS_FAST_COLOR':'true','AMS_ALT_HEX':'false','AMS_ALT_SELECT':'false','AMS_DIRECT_HEX_ENTRY':'false'})
     @patch('ams_touch.assign.require_focus')
     @patch('ams_touch.assign.refclick')
     @patch('ams_touch.assign.wait_dialog',side_effect=[7,3])
@@ -34,7 +34,7 @@ class FastColor(unittest.TestCase):
         c=Mock(); select_color(c,2,3,'#FFFFFF','label "Color"\nlabel "(#F0F0F0FF)"\n[e9] icon')
         self.assertEqual(batch.call_args_list,[call(c,7,9),call(c,7,22,'12345')])
         self.assertEqual(c.tool.call_args_list,[call('type',text='#FFFFFF',replace=True,enter=True),call('key',keys='space')])
-    @patch.dict('os.environ',{'AMS_FAST_COLOR':'true'})
+    @patch.dict('os.environ',{'AMS_FAST_COLOR':'true','AMS_ALT_HEX':'false','AMS_ALT_SELECT':'false','AMS_DIRECT_HEX_ENTRY':'false'})
     @patch('ams_touch.assign.require_focus')
     @patch('ams_touch.assign.refclick')
     @patch('ams_touch.assign.wait_dialog',return_value=7)
@@ -71,7 +71,7 @@ class FastColor(unittest.TestCase):
         batch_tabs(c,7,9)
         self.assertIn('xdotool key --delay 30 Tab; sleep 0.05',c.tool.call_args.kwargs['command'])
 
-    @patch.dict('os.environ',{'AMS_FAST_COLOR':'true','AMS_ALT_SELECT':'true'})
+    @patch.dict('os.environ',{'AMS_FAST_COLOR':'true','AMS_ALT_SELECT':'true','AMS_ALT_HEX':'false','AMS_DIRECT_HEX_ENTRY':'false'})
     @patch('ams_touch.assign.require_focus')
     @patch('ams_touch.assign.refclick')
     @patch('ams_touch.assign.wait_dialog',side_effect=[7,3])
@@ -104,7 +104,7 @@ class FastColor(unittest.TestCase):
         with self.assertRaises(ValueError): select_shortcut(c,7,'1; echo bad')
         c.tool.assert_called_once()
 
-    @patch.dict('os.environ',{'AMS_FAST_COLOR':'true','AMS_ALT_SELECT':'true'})
+    @patch.dict('os.environ',{'AMS_FAST_COLOR':'true','AMS_ALT_SELECT':'true','AMS_ALT_HEX':'false','AMS_DIRECT_HEX_ENTRY':'false'})
     @patch('ams_touch.assign.require_focus')
     @patch('ams_touch.assign.refclick')
     @patch('ams_touch.assign.wait_dialog',side_effect=[7,RuntimeError('Expected dialog')])
@@ -117,7 +117,7 @@ class FastColor(unittest.TestCase):
         shortcut.assert_called_once()
         c.tool.assert_called_once_with('type',text='#FFFFFF',replace=True,enter=True)
 
-    @patch.dict('os.environ',{'AMS_FAST_COLOR':'true','AMS_ALT_SELECT':'true','AMS_ALT_HEX':'true'})
+    @patch.dict('os.environ',{'AMS_FAST_COLOR':'true','AMS_ALT_SELECT':'true','AMS_ALT_HEX':'true','AMS_DIRECT_HEX_ENTRY':'false'})
     @patch('ams_touch.assign.require_focus')
     @patch('ams_touch.assign.refclick')
     @patch('ams_touch.assign.wait_dialog',side_effect=[7,3])

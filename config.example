@@ -33,21 +33,22 @@ AMS_GUI_AUTO_RECOVER_WINDOW=false
 # Optional single-output virtual display growth: advertised modes or native Selkies
 # Wayland HEADLESS output resize. No shrinking. May change remote desktop size.
 AMS_GUI_AUTO_RESIZE_DISPLAY=false
-# Experimental faster readback: reuse fresh validated detection and settle 1.5s (false = original 3s).
+# v0.1.8 distributed defaults: maintainer-validated fast English X11 profile.
+# Reuse fresh validated detection and settle 0.5s (false = original 3s).
 AMS_FAST_READBACK=true
-# 0.5–3.0 seconds; 1.5 is the previous live-tested value. 0.5 is experimental.
-AMS_READBACK_SETTLE_SECONDS=1.5
+# 0.5–3.0 seconds; restore 1.5 or disable fast readback if GUI verification is unreliable.
+AMS_READBACK_SETTLE_SECONDS=0.5
 AMS_FAST_COLOR=true
 AMS_QUICK_TABS=true
 AMS_ALT_HEX=true
 AMS_ALT_SELECT=true
-# Experimental direct X11 HEX entry (requires FAST_COLOR, ALT_HEX and ALT_SELECT).
-AMS_DIRECT_HEX_ENTRY=false
+# Guarded native X11 HEX entry (requires FAST_COLOR, ALT_HEX and ALT_SELECT).
+AMS_DIRECT_HEX_ENTRY=true
 # Reuse immediate preflight detection for the adjacent read-only activity check.
 AMS_REUSE_PREFLIGHT_DETECTION=true
 AMS_FAST_PROFILE=true
-# Experimental: replace preset-tab/brand fixed sleeps with exact catalog readiness checks.
-AMS_PROFILE_READY_POLL=false
+# Guarded readiness polling; set false for the previous fixed pacing.
+AMS_PROFILE_READY_POLL=true
 AMS_ADAPTIVE_SCROLL=true
 AMS_DIRECT_SCROLL=true
 
@@ -76,22 +77,16 @@ AMS_MQTT_TLS_VERIFY=true
 # Optional explicitly trusted isolated LAN test: AMS_MQTT_TLS_VERIFY=false
 AMS_MQTT_STALE_SECONDS=300
 
-# Optional faster profile tested on the maintainer's P1S/Unraid installation.
-# Edit the corresponding existing lines ABOVE (do not add duplicate settings).
-# Keep conservative defaults if your Studio version or desktop is incompatible.
-# AMS_FAST_READBACK=true
-# AMS_READBACK_SETTLE_SECONDS=0.5
-# AMS_FAST_COLOR=true
-# AMS_QUICK_TABS=true
-# AMS_ALT_HEX=true
-# AMS_ALT_SELECT=true
-# AMS_DIRECT_HEX_ENTRY=true
-# AMS_REUSE_PREFLIGHT_DETECTION=true
-# AMS_FAST_PROFILE=true
-# AMS_PROFILE_READY_POLL=true
-# AMS_ADAPTIVE_SCROLL=true
-# AMS_DIRECT_SCROLL=true
-# AMS_TIMING=true
+# Compatibility: override the corresponding settings ABOVE (do not duplicate).
+# AMS_DIRECT_HEX_ENTRY=false     # restore tab/keyboard fallback
+# AMS_PROFILE_READY_POLL=false   # restore fixed profile-list pacing
+# AMS_READBACK_SETTLE_SECONDS=1.5
+# AMS_FAST_READBACK=false        # original 3s wait and independent detection
+# AMS_FAST_COLOR=false
+# AMS_ALT_HEX=false
+# AMS_ALT_SELECT=false
+# AMS_DIRECT_SCROLL=false
+# AMS_TIMING=true               # diagnostic timing logs
 # Optional MQTT verification requires verified TLS and read-only preset mounts.
 # AMS_MQTT_PRESET_DIR=/presets
 # AMS_MQTT_SYSTEM_PRESET_DIR=/system-presets

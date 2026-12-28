@@ -1,11 +1,6 @@
-# AMS-Touch 0.1.7 — deployment and release checklist
+# AMS-Touch 0.1.8 — deployment and release checklist
 
-This release adds optional host-side Unraid User Scripts follower management
-([#20](https://github.com/MrKayveman/ams-touch/issues/20)). The viewport recovery,
-catalog-driven picker, local verified-use history and assignment safety remain
-unchanged. Automatic scheduler installation is opt-in; regular Docker hosts
-retain the existing manual scheduling workflow. See [FOLLOWER.md](FOLLOWER.md).
-The release image is `ams-touch:0.1.7`; no registry image is required.
+Version 0.1.8 introduces a prebuilt Linux AMD64 GHCR image and defaults to the maintainer-validated fast GUI profile. Source builds and the optional v0.1.7 host-side Unraid follower manager are retained; no safety checks or printer-control semantics change. See [PACKAGING.md](PACKAGING.md) for the versioned registry install, exact performance defaults, compatibility overrides and the staged Unraid template. The following source-based upgrade path remains supported.
 
 ## Supported deployment platform
 
@@ -23,14 +18,14 @@ The supported, live-tested deployment is an x86-64 Unraid (Linux) Docker host ru
    including env.local and data, to a private location outside that directory.
    If AMS_DATA_DIR is an external path or symlink, back up its actual contents
    separately. Do not share a backup or env.local; they contain secrets.
-3. Obtain the v0.1.7 source ZIP from GitHub
+3. Obtain the v0.1.8 source ZIP from GitHub
    and extract it into a separate staging directory. Copy the project files
    from its extracted root into your existing source directory (GitHub's
    generated archive has a top-level project folder). The source contains no
    env.local, persistent data, TLS keys, private screenshots, build cache, or
    Git metadata. Do not replace env.local with config.example or overwrite
    local Compose adjustments (e.g. custom CA mounts). Update the existing
-   ams-touch image tag to ams-touch:0.1.7 while preserving local Compose overrides.
+   ams-touch image tag to ams-touch:0.1.8 while preserving local Compose overrides.
 4. Validate configuration, build, run the unit tests using the real image
    dependencies, then start the service. Existing port, restart policy and
    volume mappings come from env.local and Compose. For the optional startup
@@ -43,7 +38,7 @@ your usual `-p PROJECT` option on every Compose command if applicable):
     # Disable the existing host follower first, if configured.
     docker compose --env-file env.local stop ams-touch
     umask 077
-    backup="../ams-touch-pre-0.1.7-$(date +%Y%m%d-%H%M%S).tar.gz"
+    backup="../ams-touch-pre-0.1.8-$(date +%Y%m%d-%H%M%S).tar.gz"
     tar -czf "$backup" .
     # Only after the backup succeeds, extract the downloaded source
     # archive into a separate directory and copy its project files.
@@ -53,7 +48,7 @@ your usual `-p PROJECT` option on every Compose command if applicable):
     chmod -R a+rX tests scripts
     docker run --rm --network none --entrypoint python \
       -v "$PWD/tests:/app/tests:ro" -v "$PWD/scripts:/app/scripts:ro" \
-      ams-touch:0.1.7 -m unittest discover -s tests -p 'test_*.py'
+      ams-touch:0.1.8 -m unittest discover -s tests -p 'test_*.py'
     # Continue only if validation passes:
     # For explicit mode only:
     docker compose --env-file env.local up -d
@@ -174,7 +169,7 @@ running.
 ## Rollback
 
 If validation or a live operation fails, disable the live follower schedule
-first (if enabled), stop only the 0.1.7 service and use
+first (if enabled), stop only the upgraded service and use
 the private backup. Restore the prior source, Compose and environment from
 that backup, keeping any newer data you need in a separate private copy
 before replacing it. Restore an external /data backup separately if needed.
@@ -183,14 +178,13 @@ not run two copies at once. Never blindly resend an uncertain assignment. If rev
 
 ## Release scope and verification
 
-- Version file, Python version, Compose tag and UI badge are aligned to 0.1.7. Existing public screenshots depict prior versions.
+- Version file, Python version, Compose tag and UI badge are aligned to 0.1.8. Existing public screenshots depict prior versions.
 - #14: maintainer verified live RH/temperature on P1S/AMS in cloud mode, including the grade overlay, receipt timestamp and compact tablet sidebar. Unit selection has offline regression coverage. Extended printing/reconnect tests and wider hardware compatibility remain outstanding.
 - #19: prior live-mode graceful host reboot verified on FrankenNAS; boot-only policy and explicit mode have mocked regression coverage. A real boot-only mode reboot has not been performed.
 - #20: 11 isolated Python shell regression checks and 20 PHP fixture checks passed; PHP CLI invocation was separately verified after correcting the entry-point guard. Live Unraid adoption, disable/enable, uninstall/reinstall, repeated installation, CLI and WebUI upstream start/stop, scheduled restart and unchanged unrelated scripts/schedules verified. The installed scheduler persisted across a real host reboot and both containers started. The host reported an unclean shutdown after the busy cache mount failed to unmount; root cause remains undetermined. Clean post-install shutdown remains unverified. No automatic scheduler installer on other hosts.
 - #2: automatic idle-gated catalog refresh remains outstanding; #15, #17 and #23 are implemented as documented, with remaining wider compatibility and safety validation.
 - Earlier v0.1.1 functionality (including #1, #3, #4, #5 and #13) is unchanged.
-- In this preparation executor, Docker and OpenCV are unavailable. Run the
-  complete real-image suite using the command above, then test on the NAS.
+- The registry workflow builds the exact runtime image and executes the isolated Python, Node and startup checks before a push. See [PACKAGING.md](PACKAGING.md) for the live candidate record and outstanding template validation. Run the complete real-image suite using the command above for local source builds and test on the NAS.
   For v0.1.5, 55 focused mocked Python tests and all six Node test scripts passed. Paho could not be installed here, and local Chromium could not launch;
   telemetry parser/client mocks and Node tests passed; v0.1.4 mocked WebUI/first-run tests also passed with OpenCV stubbed. Internal1 passed 197 tests on FrankenNAS. Internal3 includes 12 startup-read tests, including the default-enabled behavior; the maintainer confirmed the real startup read works. Repeat the full final-image suite and detailed state-transition smoke tests for subsequent deployments.
   The host-script tests independently run with Python's standard library
@@ -231,7 +225,7 @@ When the printer is idle, click Read AMS, or restart AMS-Touch to exercise start
 
 ### Half-second post-commit benchmark
 
-Set AMS_READBACK_SETTLE_SECONDS=0.5 in env.local and recreate AMS-Touch. The default remains 1.5 seconds, and AMS_FAST_READBACK=false overrides the setting with the original three-second wait and independent detection. The shorter interval affects only stable desktop time after the commit dialog actually disappears; no dialog timeout, focus check, pending verification, single-commit protection, or final readback is removed. A recognized retrieval notice still gets one read-only retry using three seconds. Invalid values fall back to 1.5 seconds. Compare the Readback GUI settle and detection and WebUI assignment workflow timings; the nominal additional saving is one second, not a measured result. Restore 1.5 if the printer-information retrieval notice recurs or readback fails. Timing logs also show whether Studio's post-selection color already matches the requested color; only an actual match skips the color picker.
+Set AMS_READBACK_SETTLE_SECONDS=0.5 in env.local and recreate AMS-Touch. The v0.1.8 Docker/config.example default is 0.5 seconds; explicit 1.5 restores earlier pacing, and AMS_FAST_READBACK=false overrides the setting with the original three-second wait and independent detection. The shorter interval affects only stable desktop time after the commit dialog actually disappears; no dialog timeout, focus check, pending verification, single-commit protection, or final readback is removed. A recognized retrieval notice still gets one read-only retry using three seconds. Invalid values fall back to 1.5 seconds. Compare the Readback GUI settle and detection and WebUI assignment workflow timings; the nominal additional saving is one second, not a measured result. Restore 1.5 if the printer-information retrieval notice recurs or readback fails. Timing logs also show whether Studio's post-selection color already matches the requested color; only an actual match skips the color picker.
 
 
 ### Optional performance shortcuts
@@ -249,7 +243,7 @@ AMS_REUSE_PREFLIGHT_DETECTION=true
 AMS_MQTT_VERIFY_ASSIGNMENT=true
 ```
 
-The direct HEX and MQTT assignment switches default to false. Preflight reuse
+The direct HEX switch is enabled by the v0.1.8 Docker profile; MQTT assignment verification still defaults to false. Explicit environment values override the image defaults. Preflight reuse
 defaults to true; set false to compare the previous independent detection.
 The direct input runs only after verified Alt+N in the focused English X11
 picker, checks window identity throughout and retains exact pending verification.
@@ -277,8 +271,7 @@ paths. Keep the same mount, restart settings and follower as before.
 
 ### Manufacturer readiness and MQTT diagnostics
 
-Keep the preceding optional shortcuts enabled and add `AMS_PROFILE_READY_POLL=true` in
-env.local, then rebuild/recreate AMS-Touch. This WebUI-only experiment also
+The v0.1.8 Docker profile enables `AMS_PROFILE_READY_POLL=true` by default. For older environments or explicit overrides, set it in env.local and recreate AMS-Touch. This WebUI-only experiment also
 requires AMS_FAST_PROFILE=true and the existing scanned catalog. The
 preset-tab click no longer sleeps for a fixed 0.4 seconds: it checks for the
 exact unique manufacturer header. The manufacturer expansion click also

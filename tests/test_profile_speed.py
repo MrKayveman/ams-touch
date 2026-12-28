@@ -57,7 +57,7 @@ class AdaptiveProfileSpeed(unittest.TestCase):
         client=Mock(); client.look.return_value='label "INLAND"\n[e2] icon'
         text='label "Filament"\nlabel "Old"\n[e1] icon'
         btn={'bounds':{'x':0,'y':300,'w':20,'h':10}}
-        with patch.dict(os.environ,{'AMS_FAST_PROFILE':'true','AMS_ADAPTIVE_SCROLL':'true'}),patch('ams_touch.assign.refclick'),patch('ams_touch.assign.wait_dialog',side_effect=[3,2]),patch('ams_touch.assign.wait_profile_target',side_effect=[snapshot(1700),snapshot(1340),snapshot(140)]),patch('ams_touch.assign.require_focus'),patch('ams_touch.assign.click') as click,patch('ams_touch.assign.buttons',return_value=[btn,btn]),patch('ams_touch.assign.settings',return_value=({'profile':'Target'},'')),patch('ams_touch.assign.time.sleep'):
+        with patch.dict(os.environ,{'AMS_FAST_PROFILE':'true','AMS_ADAPTIVE_SCROLL':'true','AMS_DIRECT_SCROLL':'false','AMS_PROFILE_READY_POLL':'false'}),patch('ams_touch.assign.refclick'),patch('ams_touch.assign.wait_dialog',side_effect=[3,2]),patch('ams_touch.assign.wait_profile_target',side_effect=[snapshot(1700),snapshot(1340),snapshot(140)]),patch('ams_touch.assign.require_focus'),patch('ams_touch.assign.click') as click,patch('ams_touch.assign.buttons',return_value=[btn,btn]),patch('ams_touch.assign.settings',return_value=({'profile':'Target'},'')),patch('ams_touch.assign.time.sleep'):
             select_profile(client,1,2,'INLAND','Target',text)
         self.assertEqual([c.kwargs['amount'] for c in client.tool.call_args_list],[9,30])
         self.assertEqual(click.call_args_list[0].args[2],[40,140])
@@ -69,7 +69,7 @@ class AdaptiveProfileSpeed(unittest.TestCase):
         pane={'bounds':{'x':0,'y':100,'w':100,'h':100}}
         client=Mock(); client.look.return_value='label "INLAND"\n[e2] icon'
         text='label "Filament"\nlabel "Old"\n[e1] icon'
-        with patch.dict(os.environ,{'AMS_FAST_PROFILE':'true','AMS_ADAPTIVE_SCROLL':'true'}),patch('ams_touch.assign.refclick'),patch('ams_touch.assign.wait_dialog',return_value=3),patch('ams_touch.assign.wait_profile_target',return_value=(t,target,pane)),patch('ams_touch.assign.require_focus'),patch('ams_touch.assign.click') as click,patch('ams_touch.assign.time.sleep'):
+        with patch.dict(os.environ,{'AMS_FAST_PROFILE':'true','AMS_ADAPTIVE_SCROLL':'true','AMS_DIRECT_SCROLL':'false','AMS_PROFILE_READY_POLL':'false'}),patch('ams_touch.assign.refclick'),patch('ams_touch.assign.wait_dialog',return_value=3),patch('ams_touch.assign.wait_profile_target',return_value=(t,target,pane)),patch('ams_touch.assign.require_focus'),patch('ams_touch.assign.click') as click,patch('ams_touch.assign.time.sleep'):
             with self.assertRaisesRegex(RuntimeError,'no progress'):
                 select_profile(client,1,2,'INLAND','Target',text)
         self.assertEqual(client.tool.call_count,3)
