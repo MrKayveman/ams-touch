@@ -105,6 +105,111 @@ class AutoReadStartup(unittest.TestCase):
         self.read_slot.assert_not_called()
         self.preflight.assert_not_called()
         self.assertIn('Bambu Studio desktop',self.state.snapshot()['job']['message'])
+
+    def test_main_window_exists_before_ams_ready_retries_preflight(self):
+        from ams_touch.gui import GUIBlocked
+        self.idle()
+        self.preflight.side_effect=[GUIBlocked('Device tab or AMS not ready'),None]
+        self.state.wait_for_startup_read(timeout=2,interval=.01)
+        self.assertEqual(self.wait()['slots'],self.rows)
+        self.assertEqual(self.preflight.call_count,2)
+        self.assertEqual(self.read_slot.call_count,4)
+        self.scan.assert_not_called()
+        self.assign_slot.assert_not_called()
+
+    def test_preflight_persistent_block_waits_then_preserves_snapshot(self):
+        from ams_touch.gui import GUIBlocked
+        self.idle()
+        save_catalog(self.state.slot_cache, {'saved_at':utcnow().isoformat(),'slots':self.rows})
+        old=self.state.slot_cache.read_bytes()
+        self.preflight.side_effect=GUIBlocked('Unknown blocking dialog')
+        self.state.wait_for_startup_read(timeout=.08,interval=.01)
+        self.assertGreaterEqual(self.preflight.call_count,2)
+        self.assertEqual(self.state.slot_cache.read_bytes(),old)
+        self.assertIn('Startup AMS read skipped',self.state.snapshot()['job']['message'])
+        self.assertNotIn('startup',self.state.snapshot()['job'])
+        self.read_slot.assert_not_called()
+        self.assign_slot.assert_not_called()
+
+    def test_preflight_does_not_retry_after_gui_action_attempted(self):
+        from ams_touch.gui import GUIBlocked
+        self.idle()
+        def after_action(*args,**kwargs):
+            kwargs['before_action']()
+            raise GUIBlocked('Desktop changed after navigation')
+        self.preflight.side_effect=after_action
+        self.state.wait_for_startup_read(timeout=2,interval=.01)
+        self.assertEqual(self.preflight.call_count,1)
+        self.assertEqual(self.wait()['job']['state'],'error')
+        self.read_slot.assert_not_called()
+
+    def test_preflight_transport_error_after_action_is_not_replayed(self):
+        from ams_touch.diagnostics import SetupError
+        self.idle()
+        def after_action(*args,**kwargs):
+            kwargs['before_action']()
+            raise SetupError('pelorus_connection')
+        self.preflight.side_effect=after_action
+        self.state.wait_for_startup_read(timeout=2,interval=.01)
+        self.assertEqual(self.preflight.call_count,1)
+        self.assertEqual(self.wait()['job']['state'],'error')
+        self.read_slot.assert_not_called()
+
+    def test_preflight_retry_checks_fresh_idle_again(self):
+        from ams_touch.gui import GUIBlocked
+        self.idle()
+        def block(*args,**kwargs):
+            self.ingest({'gcode_state':'RUNNING'})
+            raise GUIBlocked('Device not ready')
+        self.preflight.side_effect=block
+        self.state.wait_for_startup_read(timeout=.08,interval=.01)
+        self.assertEqual(self.preflight.call_count,1)
+        self.read_slot.assert_not_called()
+
+    def test_startup_failed_slot_read_is_not_retried(self):
+        from ams_touch.gui import GUIBlocked
+        self.idle()
+        self.read_slot.side_effect=GUIBlocked('Slot dialog not ready')
+        self.state.wait_for_startup_read(timeout=2,interval=.01)
+        self.assertEqual(self.preflight.call_count,1)
+        self.assertEqual(self.read_slot.call_count,1)
+        self.assertEqual(self.wait()['job']['state'],'error')
+        self.assign_slot.assert_not_called()
+
+    def test_manual_read_can_supersede_deferred_preflight(self):
+        import threading
+        from ams_touch.gui import GUIBlocked
+        self.idle()
+        self.preflight.side_effect=[GUIBlocked('Device tab or AMS not ready'),None]
+        worker=threading.Thread(target=self.state.wait_for_startup_read,kwargs={'timeout':3,'interval':1})
+        worker.start()
+        try:
+            for _ in range(200):
+                job=self.state.snapshot()['job']
+                if job.get('startup')=='waiting' and self.preflight.call_count==1: break
+                threading.Event().wait(.005)
+            else: self.fail('startup did not return to waiting')
+            self.state.start({'action':'read','confirmed':True,'idle_mode':'manual'})
+            self.assertEqual(self.wait()['slots'],self.rows)
+        finally:
+            self.state.startup_cancel.set()
+            worker.join(3)
+        self.assertEqual(self.preflight.call_count,2)
+        self.assertEqual(self.read_slot.call_count,4)
+
+    def test_navigation_callback_precedes_single_click(self):
+        from ams_touch.gui import ensure_device, GUIBlocked
+        client=Mock()
+        desktop={'windows':[{'mapped':True,'app_id':'BambuStudio','parent':None,'title':'Studio','id':1,'focused':True}],'outputs':[{}]}
+        client.desktop.return_value=desktop
+        ready=(desktop,1,{})
+        events=[]
+        client.tool.side_effect=lambda *args,**kwargs:events.append('click')
+        before=lambda:events.append('guard')
+        with patch('ams_touch.gui.verify_device',side_effect=[GUIBlocked('loading'),ready]), patch('ams_touch.gui.locate_device_tab',return_value=[50,50]):
+            self.assertEqual(ensure_device(client,desktop,1,timeout=.5,before_action=before),ready)
+        self.assertEqual(events,['guard','click'])
+
     def test_timeout_without_fresh_idle(self):
         self.state.job['startup']='waiting'
         self.state.wait_for_startup_read(timeout=.03, interval=.005)
