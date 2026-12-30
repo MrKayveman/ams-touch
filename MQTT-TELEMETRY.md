@@ -11,8 +11,7 @@ The original AMS has a humidity sensor, but the Studio interface may display
 a qualitative indicator rather than the actual relative humidity percentage.
 The local printer reports can contain the raw percentage and temperature.
 Displaying them next to the four slot cards helps users monitor desiccant
-condition without interacting with Bambu Studio, adding Home Assistant, or
-operating a separate MQTT broker. They are environmental measurements within
+condition without interacting with Bambu Studio or operating a separate MQTT broker. They are environmental measurements within
 the AMS, **not** a measurement of the moisture content of individual spools,
 and not an independent indication that a printer is idle.
 
@@ -40,7 +39,7 @@ disconnect protocol packets are sent.
 Read-only is an **application behavior**, not a guarantee of access-code
 permissions: the printer may accept other requests from credentials that this
 application holds. The code is not a broker enforcing a read-only ACL. No
-additional Docker port, Docker socket, Home Assistant, MQTT broker, Bambu
+additional Docker port, Docker socket, MQTT broker, Bambu
 cloud token, account credentials, certificate impersonation, or permissions
 are required. The application does not modify the printer's network or
 authorization settings. Do not disable protective firmware features to use it.

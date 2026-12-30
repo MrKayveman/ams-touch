@@ -54,7 +54,7 @@ AMS_PROFILE_READY_POLL=true
 AMS_ADAPTIVE_SCROLL=true
 AMS_DIRECT_SCROLL=true
 
-# Optional LAN MQTT telemetry. No broker or Home Assistant required.
+# Optional LAN MQTT telemetry. No separate MQTT broker required.
 # Disabled by default; never sends printer control or filament-setting commands.
 AMS_MQTT_ENABLED=false
 # Initial read-only status request defaults to the automatic startup read setting.

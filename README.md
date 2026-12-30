@@ -52,7 +52,7 @@ The AMS Overview screenshot reflects the updated v0.1.3 dashboard. Other screens
 - Optional faster keyboard and accessibility scrollbar paths. No additional packages installed in Bambu Studio.
 - Guarded automatic Device-tab navigation and recognized dialog dismissal before confirmed WebUI operations.
 - Last-known AMS slot snapshot restored read-only after restart, configurable catalog due interval, and optional same-host boot-policy or live container-state following.
-- Optional local MQTT AMS humidity percentage, firmware grade, temperature (Celsius or Fahrenheit via `AMS_TEMPERATURE_UNIT`) and last reading date/time; no separate broker or Home Assistant. See [MQTT telemetry guide](MQTT-TELEMETRY.md).
+- Optional local MQTT AMS humidity percentage, firmware grade, temperature (Celsius or Fahrenheit via `AMS_TEMPERATURE_UNIT`) and last reading date/time; no separate MQTT broker required. See [MQTT telemetry guide](MQTT-TELEMETRY.md).
 - Passive printer status, print progress, layer count, remaining time and advisory AMS slot mapping in a separate section at the bottom of the left operations sidebar (below top controls on narrow displays); fresh idle/quiescent evidence replaces the permanent checkbox. Manual confirmation remains available when MQTT cannot establish idle. When printer status expires, the sidebar displays its last known state and original receipt timestamp marked stale and unverified; this historical state never provides automatic write authorization. It is cleared at reconnect.
 
 ## How it works
@@ -211,7 +211,7 @@ Open `http://YOUR-LAN-IP:8080/` using the configured WebUI credentials (or acces
 
 ## Optional AMS environment readings
 
-Enable the local, read-only MQTT subscriber if you want actual AMS relative humidity and temperature on the dashboard without Home Assistant. The default is disabled; existing installs need no configuration changes. This uses the printer’s own LAN MQTT endpoint, not a broker you install. See [MQTT-TELEMETRY.md](MQTT-TELEMETRY.md) before enabling it, including TLS verification and credential storage. Humidity readings remain independent of printer state. Fresh printer and AMS state may authorize the idle portion of a manually initiated operation; this is not a hardware safety interlock.
+Enable the local, read-only MQTT subscriber if you want actual AMS relative humidity and temperature directly on the AMS-Touch dashboard. The default is disabled; existing installs need no configuration changes. This uses the printer’s own LAN MQTT endpoint, not a broker you install. See [MQTT-TELEMETRY.md](MQTT-TELEMETRY.md) before enabling it, including TLS verification and credential storage. Humidity readings remain independent of printer state. Fresh printer and AMS state may authorize the idle portion of a manually initiated operation; this is not a hardware safety interlock.
 
 ## Safety and limitations
 
